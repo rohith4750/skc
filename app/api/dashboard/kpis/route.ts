@@ -65,6 +65,7 @@ export async function GET(request: NextRequest) {
         prisma.bill.findMany({
           select: {
             id: true,
+            orderId: true,
             status: true,
             paidAmount: true,
             totalAmount: true,
@@ -72,9 +73,17 @@ export async function GET(request: NextRequest) {
             createdAt: true,
             order: {
               select: {
+                id: true,
                 status: true,
                 eventDate: true,
                 createdAt: true,
+                eventName: true,
+                customer: {
+                  select: {
+                    name: true,
+                    phone: true,
+                  },
+                },
               },
             },
           },
@@ -253,7 +262,14 @@ export async function GET(request: NextRequest) {
       }));
 
     // Admin stats
-    let adminStats = { users: 0, workforce: 0, stockItems: 0, lowStockItems: 0, inventoryItems: 0 };
+    let adminStats = {
+      users: 0,
+      workforce: 0,
+      stockItems: 0,
+      lowStockItems: 0,
+      inventoryItems: 0,
+      lowStockList: [] as any[],
+    };
     if (isSuperAdminUser) {
       try {
         const [usersCount, workforceCount, stockDataDb, inventoryCount] = await Promise.all([
@@ -261,6 +277,10 @@ export async function GET(request: NextRequest) {
           prisma.workforce.count(),
           prisma.stock.findMany({
             select: {
+              id: true,
+              name: true,
+              category: true,
+              unit: true,
               currentStock: true,
               minStock: true,
             },
@@ -273,9 +293,64 @@ export async function GET(request: NextRequest) {
         adminStats.stockItems = stockData.length;
         adminStats.lowStockItems = stockData.filter((item: any) => item.minStock !== null && (item.currentStock || 0) <= item.minStock).length;
         adminStats.inventoryItems = inventoryCount;
+        adminStats.lowStockList = stockData
+          .filter((item: any) => item.minStock !== null && parseFloat(item.currentStock || 0) <= parseFloat(item.minStock))
+          .slice(0, 5)
+          .map((item: any) => ({
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            currentStock: parseFloat(item.currentStock) || 0,
+            minStock: parseFloat(item.minStock) || 0,
+            unit: item.unit || "units",
+          }));
       } catch (error) {
         console.error("Error fetching admin stats:", error);
       }
+    }
+
+    // Outstanding Dues List
+    const outstandingDues = rawBills
+      .filter((b: any) => b.status !== "paid" && parseFloat(b.remainingAmount) > 0 && b.order?.status !== 'cancelled')
+      .sort((a: any, b: any) => parseFloat(b.remainingAmount) - parseFloat(a.remainingAmount))
+      .slice(0, 5)
+      .map((b: any) => ({
+        id: b.id,
+        orderId: b.orderId,
+        customerName: b.order?.customer?.name || "Unknown",
+        phone: b.order?.customer?.phone || "",
+        eventName: b.order?.eventName || "Event",
+        remainingAmount: parseFloat(b.remainingAmount) || 0,
+        totalAmount: parseFloat(b.totalAmount) || 0,
+      }));
+
+    // Monthly trends (Last 6 months)
+    const monthlyTrends = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      const monthName = d.toLocaleDateString("en-IN", { month: "short" });
+      
+      const monthlyBills = rawBills.filter((b: any) => {
+        const bd = new Date(b.order?.eventDate || b.createdAt);
+        return bd.getMonth() + 1 === m && bd.getFullYear() === y && b.order?.status !== 'cancelled';
+      });
+      const monthlyExpenses = rawExpenses.filter((e: any) => {
+        const ed = new Date(e.paymentDate || e.createdAt);
+        return ed.getMonth() + 1 === m && ed.getFullYear() === y && e.order?.status !== 'cancelled';
+      });
+
+      const revenue = monthlyBills.reduce((sum: number, b: any) => sum + (parseFloat(b.totalAmount) || 0), 0);
+      const expensesTotal = monthlyExpenses.reduce((sum: number, e: any) => sum + (parseFloat(e.amount) || 0), 0);
+
+      monthlyTrends.push({
+        month: `${monthName} ${y}`,
+        revenue,
+        expenses: expensesTotal,
+        profit: revenue - expensesTotal
+      });
     }
 
     const responseData = {
@@ -309,6 +384,8 @@ export async function GET(request: NextRequest) {
       topItems,
       topLocations,
       upcomingLocations,
+      outstandingDues,
+      monthlyTrends,
     };
 
     return NextResponse.json(responseData);

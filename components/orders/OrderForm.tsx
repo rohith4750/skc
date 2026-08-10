@@ -955,16 +955,41 @@ export default function OrderForm({ orderId, isEditMode = false, initialOrderTyp
                 setMenuItems(prev => [...prev, ...newlyCreatedItems])
             }
 
-            // Replace the selected items of this session with only the imported items
+            // Merge previously selected items with the newly imported items
             setFormData(prev => ({
                 ...prev,
                 mealTypes: prev.mealTypes.map(mt => {
                     if (mt.id === mealTypeId) {
+                        const existingItems = mt.selectedMenuItems || []
+                        const existingQuantities = mt.itemQuantities || {}
+                        const existingCustomizations = mt.itemCustomizations || {}
+
+                        // Merge arrays, preserving order and preventing duplicate items
+                        const mergedItems = [...existingItems]
+                        itemIdsToAdd.forEach(id => {
+                            if (!mergedItems.includes(id)) {
+                                mergedItems.push(id)
+                            }
+                        })
+
+                        // Merge quantities and customizations
+                        const mergedQuantities = { ...existingQuantities }
+                        const mergedCustomizations = { ...existingCustomizations }
+
+                        itemIdsToAdd.forEach(id => {
+                            if (!mergedQuantities[id]) {
+                                mergedQuantities[id] = newQuantities[id] || '1'
+                            }
+                            if (newCustomizations[id]) {
+                                mergedCustomizations[id] = newCustomizations[id]
+                            }
+                        })
+
                         return {
                             ...mt,
-                            selectedMenuItems: itemIdsToAdd,
-                            itemQuantities: newQuantities,
-                            itemCustomizations: newCustomizations
+                            selectedMenuItems: mergedItems,
+                            itemQuantities: mergedQuantities,
+                            itemCustomizations: mergedCustomizations
                         }
                     }
                     return mt

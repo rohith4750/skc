@@ -17,7 +17,7 @@ import {
   getDashboardSuperAdminHighlights,
 } from "@/config/pages/dashboard-page-config";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
-import { FaMapMarkerAlt } from "react-icons/fa";
+import { FaMapMarkerAlt, FaChartLine, FaWallet, FaWarehouse } from "react-icons/fa";
 import { formatCurrency } from "@/lib/utils";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { AnalyticsSection } from "@/components/dashboard/AnalyticsSection";
@@ -206,6 +206,192 @@ export default function Dashboard() {
                     <p className="text-[11px] font-bold text-slate-400 mt-0.5">
                       {loc.orderCount} order(s) · {loc.percentage}% of total
                     </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Monthly Financial Trends Chart */}
+      {isSuperAdminUser && stats.monthlyTrends && stats.monthlyTrends.length > 0 && (
+        <div className="bg-white rounded-[4px] p-8 mb-10 border border-slate-200/90 shadow-sm animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="bg-emerald-50 p-3 rounded-[4px] border border-emerald-100 shadow-xs">
+                <FaChartLine className="w-6 h-6 text-emerald-600" />
+              </div>
+              <div>
+                <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                  Financial Performance Trends
+                </h2>
+                <p className="text-slate-500 text-xs font-semibold mt-0.5">
+                  Revenue, Expenses & Profit tracking for the last 6 months
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 text-xs font-bold text-slate-600">
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-indigo-500"></span> Revenue</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-500"></span> Expenses</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-500"></span> Net Profit</span>
+            </div>
+          </div>
+
+          {/* Responsive SVG Chart */}
+          <div className="w-full overflow-x-auto">
+            <div className="min-w-[600px] h-64 relative flex items-end justify-between px-4 pb-8 pt-4 border-b border-slate-200">
+              {(() => {
+                const maxVal = Math.max(
+                  ...stats.monthlyTrends.map(t => Math.max(t.revenue, t.expenses, Math.abs(t.profit))),
+                  10000 // default minimum ceiling
+                );
+                
+                return stats.monthlyTrends.map((t) => {
+                  const revHeight = (t.revenue / maxVal) * 160; // scale to max 160px
+                  const expHeight = (t.expenses / maxVal) * 160;
+                  const profitHeight = (Math.max(0, t.profit) / maxVal) * 160;
+
+                  return (
+                    <div key={t.month} className="flex-1 flex flex-col items-center group relative px-2">
+                      {/* Visual Bars Container */}
+                      <div className="h-44 w-full flex items-end justify-center gap-2 relative">
+                        {/* Revenue Bar */}
+                        <div 
+                          style={{ height: `${Math.max(4, revHeight)}px` }} 
+                          className="w-8 bg-indigo-500/90 rounded-t-[2px] hover:bg-indigo-600 transition-all shadow-xs relative group/bar"
+                        >
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded opacity-0 group-hover/bar:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+                            Rev: {formatCurrency(t.revenue)}
+                          </div>
+                        </div>
+                        {/* Expenses Bar */}
+                        <div 
+                          style={{ height: `${Math.max(4, expHeight)}px` }} 
+                          className="w-8 bg-amber-500/90 rounded-t-[2px] hover:bg-amber-600 transition-all shadow-xs relative group/bar"
+                        >
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded opacity-0 group-hover/bar:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+                            Exp: {formatCurrency(t.expenses)}
+                          </div>
+                        </div>
+                        {/* Profit Bar */}
+                        <div 
+                          style={{ height: `${Math.max(4, profitHeight)}px` }} 
+                          className={`w-8 rounded-t-[2px] transition-all shadow-xs relative group/bar ${t.profit >= 0 ? 'bg-emerald-500/90 hover:bg-emerald-600' : 'bg-rose-500/90 hover:bg-rose-600'}`}
+                        >
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded opacity-0 group-hover/bar:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+                            Profit: {formatCurrency(t.profit)}
+                          </div>
+                        </div>
+                      </div>
+                      {/* X Axis Label */}
+                      <span className="text-[11px] font-bold text-slate-500 mt-3 whitespace-nowrap">
+                        {t.month}
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2-Column Section for Alerts and Outstanding Payments */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
+        {/* Outstanding Payments & Reminders */}
+        <div className="bg-white rounded-[4px] p-8 border border-slate-200/90 shadow-sm hover:shadow-md transition-all animate-fade-in">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="bg-red-50 p-2.5 rounded-[4px] border border-red-100">
+                <FaWallet className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h2 className="text-xl font-black text-slate-800 tracking-tight">Outstanding Payments</h2>
+                <p className="text-slate-500 text-[11px] font-semibold mt-0.5">Top pending dues with quick reminder link</p>
+              </div>
+            </div>
+            <Link href="/orders/financial" className="text-xs font-black text-indigo-600 hover:underline">
+              View All
+            </Link>
+          </div>
+
+          {!stats.outstandingDues || stats.outstandingDues.length === 0 ? (
+            <p className="text-xs text-slate-400 font-medium py-6 text-center">No outstanding payments found</p>
+          ) : (
+            <div className="space-y-3">
+              {stats.outstandingDues.map((due) => {
+                const message = `Hello ${due.customerName}, this is a friendly reminder regarding the outstanding balance of ${formatCurrency(due.remainingAmount)} for your event "${due.eventName}". Kindly settle it at your earliest convenience. Thank you!`;
+                const whatsappUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(due.phone.replace(/\D/g, ''))}&text=${encodeURIComponent(message)}`;
+
+                return (
+                  <div key={due.id} className="flex items-center justify-between p-3 rounded-[4px] bg-slate-50 border border-slate-100 hover:border-slate-200 transition-all">
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-800 truncate">{due.customerName}</p>
+                      <p className="text-[10px] font-bold text-slate-400 truncate">{due.eventName} · {due.phone}</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <p className="text-xs font-black text-red-600">{formatCurrency(due.remainingAmount)}</p>
+                        <p className="text-[9px] font-bold text-slate-400">of {formatCurrency(due.totalAmount)}</p>
+                      </div>
+                      {due.phone && (
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 bg-emerald-50 text-emerald-600 rounded-[4px] border border-emerald-100 hover:bg-emerald-100 transition-all"
+                          title="Send WhatsApp Reminder"
+                        >
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M17.472 14.382c-.022-.08-.124-.184-.245-.244-.12-.06-1.072-.53-1.237-.6-.164-.06-.282-.1-.403.08-.12.18-.464.58-.57.7-.107.12-.213.13-.33.07-.117-.06-.494-.182-.942-.58-.348-.31-.584-.694-.652-.813-.07-.117-.008-.18.052-.24.054-.054.12-.14.18-.21.058-.07.077-.12.115-.2.038-.08.02-.15-.01-.21-.03-.06-.403-.97-.55-1.33-.146-.35-.295-.3-.404-.31-.108-.01-.23-.01-.35-.01-.12 0-.317.04-.483.21-.166.18-.636.62-.636 1.51 0 .89.65 1.75.74 1.87.1.12 1.28 1.96 3.1 2.74.43.18.77.29 1.03.38.44.14.83.12 1.15.07.35-.05 1.072-.44 1.222-.86.15-.42.15-.78.1-.86-.05-.08-.19-.13-.38-.21zM12 2C6.48 2 2 6.48 2 12c0 2.17.7 4.19 1.88 5.83L2.5 22.5l4.87-1.28C8.97 21.84 10.43 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm1.06 17.13c-1.36.4-2.82.52-4.22-.02l-.3-.11-3.08.81.82-3.01-.13-.26C5.07 14.93 4.5 13.1 4.5 11.25 4.5 6.97 7.97 3.5 12.25 3.5 16.53 3.5 20 6.97 20 11.25s-3.47 7.75-7.75 7.75-1.19-.12-1.19-.12z"/>
+                          </svg>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Live Inventory & Low-Stock Alerts */}
+        <div className="bg-white rounded-[4px] p-8 border border-slate-200/90 shadow-sm hover:shadow-md transition-all animate-fade-in">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="bg-amber-50 p-2.5 rounded-[4px] border border-amber-100">
+                <FaWarehouse className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <h2 className="text-xl font-black text-slate-800 tracking-tight">Low Stock Alerts</h2>
+                <p className="text-slate-500 text-[11px] font-semibold mt-0.5">Ingredients running below safety margins</p>
+              </div>
+            </div>
+            <Link href="/stock" className="text-xs font-black text-indigo-600 hover:underline">
+              Manage Stock
+            </Link>
+          </div>
+
+          {!isSuperAdminUser ? (
+            <p className="text-xs text-slate-400 font-medium py-6 text-center">Restricted to Super Admin users</p>
+          ) : !stats.lowStockList || stats.lowStockList.length === 0 ? (
+            <p className="text-xs text-slate-400 font-medium py-6 text-center">All stock levels are optimal</p>
+          ) : (
+            <div className="space-y-3">
+              {stats.lowStockList.map((item) => (
+                <div key={item.id} className="flex items-center justify-between p-3 rounded-[4px] bg-slate-50 border border-slate-100 hover:border-slate-200 transition-all">
+                  <div>
+                    <p className="text-sm font-black text-slate-800">{item.name}</p>
+                    <p className="text-[10px] font-bold text-slate-400 capitalize">{item.category} Category</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-black text-amber-600">
+                      {item.currentStock} / {item.minStock} {item.unit}
+                    </p>
+                    <span className="inline-block text-[9px] font-black uppercase bg-amber-50 text-amber-600 border border-amber-100 px-2 py-0.5 rounded-[2px] mt-0.5">
+                      Low Stock
+                    </span>
                   </div>
                 </div>
               ))}

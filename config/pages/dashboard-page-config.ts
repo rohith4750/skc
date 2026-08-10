@@ -61,6 +61,29 @@ export interface DashboardStats {
     numberOfMembers: number;
     totalAmount: number;
   }>;
+  outstandingDues?: Array<{
+    id: string;
+    orderId: string;
+    customerName: string;
+    phone: string;
+    eventName: string;
+    remainingAmount: number;
+    totalAmount: number;
+  }>;
+  monthlyTrends?: Array<{
+    month: string;
+    revenue: number;
+    expenses: number;
+    profit: number;
+  }>;
+  lowStockList?: Array<{
+    id: string;
+    name: string;
+    category: string;
+    currentStock: number;
+    minStock: number;
+    unit: string;
+  }>;
 }
 
 export const DASHBOARD_MONTH_OPTIONS = [

@@ -45,6 +45,11 @@ export function useDashboardStats(
     chefPlateType: '',
     ChefTotalAmount: 0,
     topItems: [],
+    upcomingLocations: [],
+    topLocations: [],
+    outstandingDues: [],
+    monthlyTrends: [],
+    lowStockList: [],
   });
   const [loading, setLoading] = useState(true);
   const [isSuperAdminUser, setIsSuperAdminUser] = useState(false);
