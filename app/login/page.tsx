@@ -105,7 +105,8 @@ function LoginPageContent() {
         loginData.rememberMe
       )
       toast.success('Login successful!')
-      router.push('/')
+      const redirectPath = searchParams?.get('redirect') || '/'
+      router.push(redirectPath)
     } catch (error: any) {
       const message = error.message || 'Login failed. Please check your credentials.'
       toast.error(message)

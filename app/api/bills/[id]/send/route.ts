@@ -84,6 +84,7 @@ export async function POST(
       paid,
       remaining,
       billNumber,
+      orderId: bill.orderId,
       mealRows,
       hasOrderMenu: !!data.orderPdfBase64,
     });

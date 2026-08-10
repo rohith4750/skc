@@ -3,8 +3,8 @@
  * Professional UI with logo for bills and menu
  */
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://skc-tan.vercel.app'
-const LOGO_URL = `${APP_URL}/images/logo.jpg`
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.skccaterers.in'
+const LOGO_URL = 'https://www.skccaterers.in/images/logo.jpg'
 
 export function generateCustomerEmailWrapper(params: {
   title: string
@@ -162,10 +162,11 @@ export function generateBillEmailHTML(params: {
   paid: string
   remaining: string
   billNumber: string
+  orderId: string
   mealRows?: string
   hasOrderMenu?: boolean
 }): string {
-  const { customerName, eventName, total, paid, remaining, billNumber, mealRows, hasOrderMenu } = params
+  const { customerName, eventName, total, paid, remaining, billNumber, orderId, mealRows, hasOrderMenu } = params
 
   const content = `
     <p>Please find your bill details for <strong>${eventName}</strong>.</p>
@@ -195,7 +196,7 @@ export function generateBillEmailHTML(params: {
     content,
     footerNote: 'Thank you for choosing SKC Caterers. We look forward to serving you!',
     ctaLabel: 'View Order Details',
-    ctaLink: `${APP_URL}/orders`,
+    ctaLink: `${APP_URL}/public-order/${orderId}`,
   })
 }
 

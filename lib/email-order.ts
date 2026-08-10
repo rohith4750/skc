@@ -4,7 +4,7 @@
 
 import { generateCustomerEmailWrapper } from './email-customer'
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://skc-tan.vercel.app'
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.skccaterers.in'
 
 export function generateOrderEmailHTML(params: {
   customerName: string
@@ -27,7 +27,7 @@ export function generateOrderEmailHTML(params: {
     greeting: `Dear ${customerName},`,
     content,
     footerNote: 'Thank you for choosing SKC Caterers. We look forward to serving you!',
-    ctaLabel: 'View Order',
-    ctaLink: `${APP_URL}/orders`,
+    ctaLabel: 'View Order details',
+    ctaLink: `${APP_URL}/public-order/${orderId}`,
   })
 }

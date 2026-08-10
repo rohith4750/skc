@@ -18,6 +18,8 @@ export const PUBLIC_PATHS = [
   '/api/auth/reset-password',
   '/delivery/track',
   '/api/delivery/location',
+  '/public-order',
+  '/api/public',
 ]
 
 

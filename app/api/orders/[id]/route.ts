@@ -220,34 +220,62 @@ export async function PUT(
     let totalMembersChanged = 0;
 
     // Update new meal types with original values if they don't have them
-    Object.keys(newMealTypeAmounts).forEach((type) => {
+    const allMealTypeKeys = Array.from(new Set([
+      ...Object.keys(oldMealTypeAmounts),
+      ...Object.keys(newMealTypeAmounts)
+    ]));
+
+    allMealTypeKeys.forEach((type) => {
       const oldType = oldMealTypeAmounts[type];
       const newType = newMealTypeAmounts[type];
 
-      const oldMemberCount = oldType?.numberOfMembers || 0;
-      const newMemberCount = newType?.numberOfMembers || 0;
+      console.log(`[DEBUG MEAL TYPE] Key: ${type}`, {
+        oldType,
+        newType,
+        oldTypeType: typeof oldType,
+        newTypeType: typeof newType
+      });
+
+      const oldMemberCount = typeof oldType === "object"
+        ? (Number(oldType?.numberOfPlates) || Number(oldType?.numberOfMembers) || 0)
+        : 0;
+      const newMemberCount = typeof newType === "object"
+        ? (Number(newType?.numberOfPlates) || Number(newType?.numberOfMembers) || 0)
+        : 0;
       const memberDiff = newMemberCount - oldMemberCount;
 
       const oldAmount = oldType?.amount || 0;
       const newAmount = newType?.amount || 0;
       const priceDiff = newAmount - oldAmount;
 
-      // Keep track of the very first member count set for this meal type
-      const originalMembers =
-        oldType?.originalMembers || oldMemberCount || newMemberCount;
-      newType.originalMembers = originalMembers;
+      if (newType) {
+        // Keep track of the very first member count set for this meal type
+        const originalMembers =
+          oldType?.originalMembers || oldMemberCount || newMemberCount;
+        newType.originalMembers = originalMembers;
+      }
 
-      if (memberDiff !== 0 && oldMemberCount !== 0) {
+      if (memberDiff !== 0 || priceDiff !== 0) {
         const diffSign = memberDiff > 0 ? "+" : "";
         const priceSign = priceDiff > 0 ? "+" : "";
 
         // Resolve a human-readable label for the meal type
-        const rawLabel = newType.menuType || newType.eventName || type;
+        const rawLabel = (newType || oldType)?.menuType || (newType || oldType)?.eventName || type;
         const label = sanitizeMealLabel(rawLabel);
 
-        mealTypeChanges.push(
-          `${label}: ${oldMemberCount} → ${newMemberCount} (${diffSign}${memberDiff} members, ${priceSign}${priceDiff.toFixed(2)} price)`,
-        );
+        if (oldMemberCount === 0 && newMemberCount > 0) {
+          mealTypeChanges.push(
+            `Added meal type ${label}: ${newMemberCount} members (${formatCurrency(newAmount)})`
+          );
+        } else if (newMemberCount === 0 && oldMemberCount > 0) {
+          mealTypeChanges.push(
+            `Removed meal type ${label} (previously ${oldMemberCount} members, ${formatCurrency(oldAmount)})`
+          );
+        } else {
+          mealTypeChanges.push(
+            `${label}: ${oldMemberCount} → ${newMemberCount} (${diffSign}${memberDiff} members, ${priceSign}${priceDiff.toFixed(2)} price)`,
+          );
+        }
         totalMemberPriceDifference += priceDiff;
         totalMembersChanged += memberDiff;
       }
@@ -557,26 +585,42 @@ export async function PUT(
     // --- CHECK FOR SIGNIFICANT CHANGES AND SEND EMAIL ALERTS ---
     const emailChanges: string[] = [];
 
-    // 1. Check for Total Amount Increase
+    // 1. Check for Total Amount Change
     const oldTotalAmount = Number(existingOrder.totalAmount || 0);
-    if (totalAmount > oldTotalAmount) {
+    if (Math.abs(finalTotalAmount - oldTotalAmount) > 0.01) {
+      const diff = finalTotalAmount - oldTotalAmount;
+      const direction = diff > 0 ? "increased" : "decreased";
       emailChanges.push(
-        `Total amount increased from ${formatCurrency(oldTotalAmount)} to ${formatCurrency(totalAmount)}`,
+        `Total amount ${direction} from ${formatCurrency(oldTotalAmount)} to ${formatCurrency(finalTotalAmount)}`,
       );
     }
 
-    // 2. Check for Member Count Increase (already calculated above)
-    if (totalMembersChanged > 0) {
-      // We can iterate through mealTypeChanges to find specifically what increased
+    // 2. Check for Event Name Change
+    const oldEventName = existingOrder.eventName || "";
+    const newEventName = data.eventName || "";
+    if (oldEventName !== newEventName) {
+      emailChanges.push(
+        `Event name updated from "${oldEventName || "N/A"}" to "${newEventName || "N/A"}"`,
+      );
+    }
+
+    // 3. Check for Event Date Change
+    const oldEventDate = existingOrder.eventDate ? new Date(existingOrder.eventDate).toLocaleDateString() : "N/A";
+    const newEventDate = data.eventDate ? new Date(data.eventDate).toLocaleDateString() : "N/A";
+    if (oldEventDate !== newEventDate) {
+      emailChanges.push(
+        `Event date changed from ${oldEventDate} to ${newEventDate}`,
+      );
+    }
+
+    // 4. Check for Meal Type Changes (collected in mealTypeChanges)
+    if (mealTypeChanges.length > 0) {
       mealTypeChanges.forEach((change) => {
-        if (change.includes("members")) {
-          emailChanges.push(change);
-        }
+        emailChanges.push(change);
       });
     }
 
-    // 3. Check for Items Changed (Added/Removed)
-    // We compare the number of items. Ideally we should do a deeper diff, but length change is a good indicator of addition/removal
+    // 5. Check for Items Changed (Added/Removed/Updated)
     const oldItemCount = existingOrder.items.length;
     const newItemCount =
       data.items && Array.isArray(data.items)
@@ -588,14 +632,11 @@ export async function PUT(
       const action = diff > 0 ? "added" : "removed";
       emailChanges.push(`${Math.abs(diff)} item(s) ${action}`);
     } else if (data.items && Array.isArray(data.items)) {
-      // If count is same but items might have changed - this is harder to detect without full diff
-      // But we can check if any item IDs are new or different
-      // For now, let's assume if items are provided, something might have touched items
-      // Let's rely on explicit length change or just say "Menu items updated" if we are unsure
-      // A simple check: if existingOrder.items has IDs not in data.items (if data.items has IDs)
-      // But often data.items comes with just menuItemIds.
-      // Let's stick to simple count change for now or explicit "Menu items updated" if strictly needed.
-      // The user requested "if any items... increase". So addition is key.
+      const oldItemIds = existingOrder.items.map(i => i.menuItemId).sort().join(',');
+      const newItemIds = data.items.map((i: any) => i.menuItemId).sort().join(',');
+      if (oldItemIds !== newItemIds) {
+        emailChanges.push("Menu items updated");
+      }
     }
 
     // If there are significant changes, send emails

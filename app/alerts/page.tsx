@@ -15,7 +15,8 @@ import {
   FaInfoCircle,
   FaCheckCircle,
   FaArrowRight,
-  FaEye
+  FaEye,
+  FaEnvelope
 } from 'react-icons/fa'
 import Link from 'next/link'
 
@@ -186,9 +187,16 @@ export default function AlertsPage() {
           <p className="text-gray-600 mt-1">Monitor stock levels, payments, events, and security</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/admin/email-settings"
+            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg transition-colors shadow-sm text-sm font-semibold"
+          >
+            <FaEnvelope className="w-4 h-4 text-amber-600" />
+            Email Settings
+          </Link>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors text-sm font-semibold ${
               showFilters
                 ? 'bg-red-500 text-white'
                 : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
