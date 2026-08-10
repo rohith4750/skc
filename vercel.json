@@ -4,5 +4,11 @@
       "path": "/api/cron/tomorrow-orders",
       "schedule": "0 18 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature": false,
+      "feature-*": false
+    }
+  }
 }
