@@ -51,6 +51,10 @@ export default function QuotationsPage() {
     loadData()
   }, [])
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [customerSearch])
+
   const loadData = async () => {
     try {
       setLoading(true)

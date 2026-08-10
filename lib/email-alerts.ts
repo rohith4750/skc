@@ -7,16 +7,16 @@ import { sendEmail } from "./email-server";
 import { prisma } from "./prisma";
 import { formatCurrency, formatDateTime, sanitizeMealLabel } from "./utils";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.skccaterers.in";
+const APP_URL = "https://www.skccaterers.in";
 
 interface AlertEmailData {
   type:
-    | "order_created"
-    | "order_tomorrow"
-    | "payment_received"
-    | "low_stock"
-    | "expense_created"
-    | "order_updated";
+  | "order_created"
+  | "order_tomorrow"
+  | "payment_received"
+  | "low_stock"
+  | "expense_created"
+  | "order_updated";
   title: string;
   message: string;
   details?: Record<string, any>;
@@ -252,35 +252,33 @@ function generateAlertEmailHTML(data: AlertEmailData): string {
 
         ${data.htmlContent || ""}
 
-        ${
-          data.details
-            ? `
+        ${data.details
+      ? `
         <div class="details">
           <h3 style="font-size: 14px; margin: 0 0 10px 0;">Details:</h3>
           ${Object.entries(data.details)
-            .map(
-              ([key, value]) => `
+        .map(
+          ([key, value]) => `
             <div class="detail-row">
               <span class="detail-label">${key}</span>
               <span class="detail-value">${value}</span>
             </div>
           `,
-            )
-            .join("")}
+        )
+        .join("")}
         </div>
         `
-            : ""
-        }
+      : ""
+    }
 
-        ${
-          data.link
-            ? `
+        ${data.link
+      ? `
         <div style="text-align: center; margin: 20px 0;">
           <a href="${data.link}" class="button">View Details</a>
         </div>
         `
-            : ""
-        }
+      : ""
+    }
 
         <div class="footer">
           <p>This is an automated notification from SKC Caterers Management System</p>
@@ -588,7 +586,7 @@ function formatEmailChangesHTML(changes: string[]): string {
         const isIncrease = change.toLowerCase().includes("increased");
         const diffColor = isIncrease ? "#b45309" : "#059669";
         const diffSign = isIncrease ? "+" : "-";
-        
+
         amountChangeHTML = `
           <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; overflow: hidden; margin-bottom: 20px; font-family: inherit;">
             <table width="100%" cellpadding="12" cellspacing="0" style="border-collapse: collapse; font-family: inherit;">
@@ -617,10 +615,10 @@ function formatEmailChangesHTML(changes: string[]): string {
       const newMembers = mealMatch[3];
       const memberDiff = mealMatch[4];
       const priceDiff = parseFloat(mealMatch[5]);
-      
+
       const isPriceDecrease = priceDiff < 0;
       const priceColor = isPriceDecrease ? "#059669" : "#b45309";
-      
+
       // format priceDiff currency
       const priceFormatted = (isPriceDecrease ? "-" : "+") + formatCurrency(Math.abs(priceDiff));
 

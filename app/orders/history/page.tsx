@@ -71,6 +71,10 @@ export default function OrderHistoryPage() {
     loadData()
   }, [])
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter, customerSearch, filterDate, selectedMonth, selectedYear])
+
   const loadData = async () => {
     try {
       const allOrders = await getRequest({ url: apiUrl.GET_getAllOrders }) as Order[]

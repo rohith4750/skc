@@ -32,6 +32,10 @@ export default function OrdersListPage() {
     loadData()
   }, [])
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter, customerSearch])
+
   const loadData = async () => {
     setLoading(true)
     try {

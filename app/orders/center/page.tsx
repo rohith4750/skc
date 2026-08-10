@@ -80,6 +80,10 @@ export default function OrderCenterPage() {
     loadData()
   }, [])
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter, customerSearch, selectedMonth, selectedYear, mealTypeFilter, filterDate])
+
   const loadData = async () => {
     try {
       const allOrders = await getRequest({ 
