@@ -86,9 +86,66 @@ export default function StoreCalculatorPage() {
         id: null,
     })
 
+    // Rough bill manual estimator states
+    const [roughBills, setRoughBills] = useState<Array<{
+        id: string
+        date: string
+        name: string
+        plates: number
+        rate: number
+    }>>([])
+    const [showRoughForm, setShowRoughForm] = useState(false)
+    const [roughName, setRoughName] = useState('')
+    const [roughPlates, setRoughPlates] = useState('')
+    const [roughRate, setRoughRate] = useState('')
+
     useEffect(() => {
         loadEntries()
+        const stored = localStorage.getItem('store_rough_bills')
+        if (stored) {
+            try {
+                setRoughBills(JSON.parse(stored))
+            } catch (e) {
+                console.error(e)
+            }
+        }
     }, [])
+
+    const saveRoughBills = (newBills: any[]) => {
+        setRoughBills(newBills)
+        localStorage.setItem('store_rough_bills', JSON.stringify(newBills))
+    }
+
+    const handleAddRoughBill = () => {
+        const platesNum = parseFloat(roughPlates) || 0
+        const rateNum = parseFloat(roughRate) || 0
+        if (!roughName.trim() || platesNum <= 0 || rateNum <= 0) {
+            toast.error('Please enter name, plates and rate per plate')
+            return
+        }
+
+        const targetDate = specificDate || dateRange.start || new Date().toISOString().split('T')[0]
+
+        const newBill = {
+            id: Math.random().toString(36).substring(2, 9),
+            date: targetDate,
+            name: roughName.trim(),
+            plates: platesNum,
+            rate: rateNum
+        }
+
+        saveRoughBills([...roughBills, newBill])
+        setRoughName('')
+        setRoughPlates('')
+        setRoughRate('')
+        setShowRoughForm(false)
+        toast.success('Rough bill added!')
+    }
+
+    const handleDeleteRoughBill = (id: string) => {
+        saveRoughBills(roughBills.filter(b => b.id !== id))
+        toast.success('Rough bill removed!')
+    }
 
     const loadEntries = async () => {
         try {
@@ -166,6 +223,29 @@ export default function StoreCalculatorPage() {
             return true
         })
     }, [baseFilteredEntries, statusFilter])
+
+    const matchedRoughBills = useMemo(() => {
+        return roughBills.filter(bill => {
+            if (specificDate) {
+                return bill.date === specificDate
+            }
+            if (dateRange.start || dateRange.end) {
+                const d = new Date(bill.date)
+                if (dateRange.start && d < new Date(dateRange.start)) return false
+                if (dateRange.end) {
+                    const end = new Date(dateRange.end)
+                    end.setHours(23, 59, 59, 999)
+                    if (d > end) return false
+                }
+                return true
+            }
+            return false
+        })
+    }, [roughBills, specificDate, dateRange])
+
+    const totalRoughRevenue = useMemo(() => {
+        return matchedRoughBills.reduce((sum, b) => sum + (b.plates * b.rate), 0)
+    }, [matchedRoughBills])
 
     const totalAmount = useMemo(() => baseFilteredEntries.reduce((sum, e) => sum + e.amount, 0), [baseFilteredEntries])
     const totalPaid = useMemo(() => baseFilteredEntries.reduce((sum, e) => {
@@ -583,7 +663,8 @@ export default function StoreCalculatorPage() {
                                         setDateRange({ start: '', end: '' })
                                     }
                                 }}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                disabled={!!dateRange.start || !!dateRange.end}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
                             />
                         </div>
                         <div>
@@ -597,7 +678,8 @@ export default function StoreCalculatorPage() {
                                         setSpecificDate('')
                                     }
                                 }}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                disabled={!!specificDate}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
                             />
                         </div>
                         <div>
@@ -611,7 +693,8 @@ export default function StoreCalculatorPage() {
                                         setSpecificDate('')
                                     }
                                 }}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                disabled={!!specificDate}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
                             />
                         </div>
                     </div>
@@ -896,6 +979,139 @@ export default function StoreCalculatorPage() {
                             </div>
                         </div>
                     </form>
+                </div>
+            )}
+
+            {/* Rough Bill / Function Estimator Section */}
+            {(specificDate || dateRange.start || dateRange.end) && (
+                <div className="mb-4 bg-white rounded-xl shadow-md border border-indigo-100 overflow-hidden">
+                    <div className="bg-indigo-50 px-4 py-3 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <h3 className="font-semibold text-indigo-900 text-sm flex items-center gap-2">
+                            <FaCalculator className="text-indigo-600" />
+                            Rough Bill Estimator (Manual Entry)
+                            <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+                                {matchedRoughBills.length} Marriage(s) / Function(s)
+                            </span>
+                        </h3>
+                        <div className="flex items-center gap-3 justify-between sm:justify-end">
+                            <div className="text-left sm:text-right">
+                                <span className="text-[10px] text-gray-500 uppercase tracking-wider font-bold">Total Estimated Revenue</span>
+                                <p className="text-sm font-black text-indigo-700">{formatCurrency(totalRoughRevenue)}</p>
+                            </div>
+                            <button
+                                onClick={() => setShowRoughForm(!showRoughForm)}
+                                className="px-2.5 py-1 bg-indigo-600 text-white rounded text-[10px] font-bold uppercase hover:bg-indigo-700 transition-colors shadow"
+                            >
+                                {showRoughForm ? 'Cancel' : 'Add Rough Bill'}
+                            </button>
+                        </div>
+                    </div>
+
+                    {showRoughForm && (
+                        <div className="p-4 bg-indigo-50/50 border-b border-indigo-100 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Function Name (e.g. Sharma Marriage)</label>
+                                <input
+                                    type="text"
+                                    value={roughName}
+                                    onChange={(e) => setRoughName(e.target.value)}
+                                    placeholder="Enter function name..."
+                                    className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded text-xs focus:ring-1 focus:ring-indigo-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Number of Plates</label>
+                                <input
+                                    type="number"
+                                    value={roughPlates}
+                                    onChange={(e) => setRoughPlates(e.target.value)}
+                                    placeholder="e.g. 1000"
+                                    className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded text-xs focus:ring-1 focus:ring-indigo-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Rate per Plate (₹)</label>
+                                <input
+                                    type="number"
+                                    value={roughRate}
+                                    onChange={(e) => setRoughRate(e.target.value)}
+                                    placeholder="e.g. 450"
+                                    className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded text-xs focus:ring-1 focus:ring-indigo-500 outline-none"
+                                />
+                            </div>
+                            <button
+                                onClick={handleAddRoughBill}
+                                className="w-full px-4 py-2 bg-indigo-600 text-white rounded text-xs font-bold hover:bg-indigo-700 transition-colors shadow-sm"
+                            >
+                                Calculate & Save
+                            </button>
+                        </div>
+                    )}
+
+                    {matchedRoughBills.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-gray-500">
+                            No rough bills created for the selected date(s). Click "Add Rough Bill" to estimate function revenue.
+                        </div>
+                    ) : (
+                        <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {matchedRoughBills.map((bill: any) => {
+                                const billTotal = bill.plates * bill.rate
+                                const storeExpensesTotal = baseFilteredEntries
+                                    .filter(e => {
+                                        const itemDateObj = new Date(e.paymentDate)
+                                        const itemYear = itemDateObj.getFullYear()
+                                        const itemMonth = String(itemDateObj.getMonth() + 1).padStart(2, '0')
+                                        const itemDay = String(itemDateObj.getDate()).padStart(2, '0')
+                                        const itemLocalDateStr = `${itemYear}-${itemMonth}-${itemDay}`
+                                        return itemLocalDateStr === bill.date
+                                    })
+                                    .reduce((sum, e) => sum + e.amount, 0)
+                                const ratio = billTotal > 0 ? ((storeExpensesTotal / billTotal) * 100).toFixed(1) : '0'
+
+                                return (
+                                    <div key={bill.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <h4 className="font-bold text-xs text-slate-800 capitalize flex items-center gap-1">
+                                                    <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+                                                    {bill.name}
+                                                </h4>
+                                                <p className="text-[10px] text-slate-500 mt-1">
+                                                    Date: {new Date(bill.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                </p>
+                                                <p className="text-[10px] text-slate-600 font-medium mt-0.5">
+                                                    Details: {bill.plates} plates @ {formatCurrency(bill.rate)}
+                                                </p>
+                                            </div>
+                                            <button
+                                                onClick={() => handleDeleteRoughBill(bill.id)}
+                                                className="p-1 text-slate-400 hover:text-red-500 transition-colors"
+                                                title="Delete Estimate"
+                                            >
+                                                <FaTrash className="w-3 h-3" />
+                                            </button>
+                                        </div>
+                                        <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-col gap-1.5">
+                                            <div className="flex justify-between items-center text-[10px]">
+                                                <span className="text-slate-400 font-bold uppercase">Estimated Bill</span>
+                                                <span className="font-black text-slate-700">{formatCurrency(billTotal)}</span>
+                                            </div>
+                                            <div className="flex justify-between items-center text-[10px]">
+                                                <span className="text-slate-400 font-bold uppercase">Store Expenses (This Day)</span>
+                                                <span className="font-black text-indigo-600">{formatCurrency(storeExpensesTotal)}</span>
+                                            </div>
+                                            <div className="flex justify-between items-center text-[10px]">
+                                                <span className="text-slate-400 font-bold uppercase">Expense Ratio</span>
+                                                <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${Number(ratio) > 15 ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+                                                    {ratio}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
                 </div>
             )}
 
