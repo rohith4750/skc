@@ -92,6 +92,7 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
         lunchAmount: '',
         snacksAmount: '',
         dinnerAmount: '',
+        additionalPayment: '',
     })
     const supportsBulkAllocation = formData.category !== 'labours'
     const isBulkExpense = supportsBulkAllocation && hasMultipleSelectedOrders
@@ -107,12 +108,17 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
         notes: string
         showCalc: boolean
         calcExpr: string
+        plates?: string
+        rate?: string
+        numLabours?: string
+        rateLabour?: string
+        additionalPayment?: string
     }>>([
         { id: '1', category: 'supervisor', description: '', amount: '', recipient: '', notes: '', showCalc: false, calcExpr: '' }
     ])
 
     const addBulkRow = () => {
-        setBulkItems([...bulkItems, { id: Math.random().toString(), category: 'supervisor', description: '', amount: '', recipient: '', notes: '', showCalc: false, calcExpr: '' }])
+        setBulkItems([...bulkItems, { id: Math.random().toString(), category: 'supervisor', description: '', amount: '', recipient: '', notes: '', showCalc: false, calcExpr: '', plates: '', rate: '', numLabours: '', rateLabour: '', additionalPayment: '' }])
     }
 
     const removeBulkRow = (id: string) => {
@@ -189,6 +195,7 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                         lunchAmount: details.lunchAmount?.toString() || '',
                         snacksAmount: details.snacksAmount?.toString() || '',
                         dinnerAmount: details.dinnerAmount?.toString() || '',
+                        additionalPayment: details.additionalPayment?.toString() || '',
                     })
                     if (isCustomCategory) {
                         setCustomCategoryInputType('input')
@@ -266,7 +273,8 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
         } else if (formData.category === 'labours') {
             const numberOfLabours = parseFloat(formData.numberOfLabours) || 0
             const labourAmount = parseFloat(formData.labourAmount) || 0
-            return numberOfLabours * labourAmount
+            const additionalPayment = parseFloat(formData.additionalPayment) || 0
+            return (numberOfLabours * labourAmount) + additionalPayment
         } else if (formData.category === 'boys') {
             const dressedBoys = parseFloat(formData.dressedBoys) || 0
             const dressedBoyAmount = parseFloat(formData.dressedBoyAmount) || 0
@@ -579,7 +587,11 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                             ? getOrderDate(orders.find(o => o.id === selectedOrderIds[0]))
                             : null,
                         notes: item.notes.trim() || null,
-                        calculationDetails: null,
+                        calculationDetails: item.category === 'chef' && item.plates && item.rate
+                            ? { method: 'plate-wise', plates: parseFloat(item.plates) || 0, perPlateAmount: parseFloat(item.rate) || 0 }
+                            : item.category === 'labours' && item.numLabours && item.rateLabour
+                            ? { numberOfLabours: parseFloat(item.numLabours) || 0, perUnitAmount: parseFloat(item.rateLabour) || 0, additionalPayment: parseFloat(item.additionalPayment ?? '0') || 0 }
+                            : null,
                         isBulkExpense: false,
                         bulkAllocations: null,
                         allocationMethod: null,
@@ -657,6 +669,7 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
             } else if (formData.category === 'labours') {
                 calculationDetails.numberOfLabours = parseFloat(formData.numberOfLabours)
                 calculationDetails.perUnitAmount = parseFloat(formData.labourAmount)
+                calculationDetails.additionalPayment = parseFloat(formData.additionalPayment) || 0
             } else if (formData.category === 'boys') {
                 calculationDetails.dressedBoys = parseFloat(formData.dressedBoys) || 0
                 calculationDetails.dressedBoyAmount = parseFloat(formData.dressedBoyAmount) || 0
@@ -982,6 +995,85 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 text-xs"
                                                         placeholder="e.g. Vegetables, Rice..."
                                                     />
+                                                    {item.category === 'chef' && (
+                                                        <div className="mt-1.5 flex gap-1.5 items-center text-[10px] bg-indigo-50/60 p-1.5 rounded border border-indigo-100">
+                                                            <span className="font-semibold text-indigo-700">Plates:</span>
+                                                            <input
+                                                                type="number"
+                                                                placeholder="Qty"
+                                                                value={item.plates || ''}
+                                                                onChange={(e) => {
+                                                                    const plates = e.target.value
+                                                                    const rate = item.rate || ''
+                                                                    const total = (parseFloat(plates) || 0) * (parseFloat(rate) || 0)
+                                                                    updateBulkRow(item.id, { plates, amount: total > 0 ? total.toFixed(2) : item.amount })
+                                                                }}
+                                                                className="w-12 px-1 py-0.5 border border-indigo-200 rounded text-center text-[10px] bg-white"
+                                                            />
+                                                            <span className="text-indigo-400">x Rs/plate:</span>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                placeholder="Rate"
+                                                                value={item.rate || ''}
+                                                                onChange={(e) => {
+                                                                    const rate = e.target.value
+                                                                    const plates = item.plates || ''
+                                                                    const total = (parseFloat(plates) || 0) * (parseFloat(rate) || 0)
+                                                                    updateBulkRow(item.id, { rate, amount: total > 0 ? total.toFixed(2) : item.amount })
+                                                                }}
+                                                                className="w-14 px-1 py-0.5 border border-indigo-200 rounded text-center text-[10px] bg-white"
+                                                            />
+                                                        </div>
+                                                    )}
+                                                    {item.category === 'labours' && (
+                                                        <div className="mt-1.5 flex flex-wrap gap-1.5 items-center text-[10px] bg-amber-50/60 p-1.5 rounded border border-amber-100">
+                                                            <span className="font-semibold text-amber-700">Qty:</span>
+                                                            <input
+                                                                type="number"
+                                                                placeholder="No."
+                                                                value={item.numLabours || ''}
+                                                                onChange={(e) => {
+                                                                    const num = e.target.value
+                                                                    const rate = item.rateLabour || ''
+                                                                    const addPay = item.additionalPayment || ''
+                                                                    const total = (parseFloat(num) || 0) * (parseFloat(rate) || 0) + (parseFloat(addPay) || 0)
+                                                                    updateBulkRow(item.id, { numLabours: num, amount: total > 0 ? total.toFixed(2) : item.amount })
+                                                                }}
+                                                                className="w-10 px-1 py-0.5 border border-amber-200 rounded text-center text-[10px] bg-white"
+                                                            />
+                                                            <span className="text-amber-400">x Rs:</span>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                placeholder="Rate"
+                                                                value={item.rateLabour || ''}
+                                                                onChange={(e) => {
+                                                                    const rate = e.target.value
+                                                                    const num = item.numLabours || ''
+                                                                    const addPay = item.additionalPayment || ''
+                                                                    const total = (parseFloat(num) || 0) * (parseFloat(rate) || 0) + (parseFloat(addPay) || 0)
+                                                                    updateBulkRow(item.id, { rateLabour: rate, amount: total > 0 ? total.toFixed(2) : item.amount })
+                                                                }}
+                                                                className="w-12 px-1 py-0.5 border border-amber-200 rounded text-center text-[10px] bg-white"
+                                                            />
+                                                            <span className="text-amber-400">+ Extra:</span>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                placeholder="0"
+                                                                value={item.additionalPayment || ''}
+                                                                onChange={(e) => {
+                                                                    const addPay = e.target.value
+                                                                    const num = item.numLabours || ''
+                                                                    const rate = item.rateLabour || ''
+                                                                    const total = (parseFloat(num) || 0) * (parseFloat(rate) || 0) + (parseFloat(addPay) || 0)
+                                                                    updateBulkRow(item.id, { additionalPayment: addPay, amount: total > 0 ? total.toFixed(2) : item.amount })
+                                                                }}
+                                                                className="w-12 px-1 py-0.5 border border-amber-200 rounded text-center text-[10px] bg-white"
+                                                            />
+                                                        </div>
+                                                    )}
                                                 </td>
                                                 <td className="px-3 py-2 align-top relative">
                                                     <div className="relative flex items-center">
@@ -1388,7 +1480,7 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
 
                     {formData.category === 'labours' && (
                         <>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Event Date *</label>
                                     <CustomDatePicker
@@ -1417,6 +1509,17 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                                         value={formData.labourAmount}
                                         onChange={(e) => setFormData({ ...formData, labourAmount: e.target.value })}
                                         className="w-full px-4 py-2.5 border border-gray-300 rounded-lg"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Additional Payment</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        value={formData.additionalPayment}
+                                        onChange={(e) => setFormData({ ...formData, additionalPayment: e.target.value })}
+                                        className="w-full px-4 py-2.5 border border-gray-300 rounded-lg"
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>
