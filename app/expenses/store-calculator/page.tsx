@@ -134,8 +134,13 @@ export default function StoreCalculatorPage() {
 
         if (specificDate) {
             filtered = filtered.filter(e => {
-                const itemDate = e.paymentDate ? e.paymentDate.split('T')[0] : ''
-                return itemDate === specificDate
+                if (!e.paymentDate) return false
+                const itemDateObj = new Date(e.paymentDate)
+                const itemYear = itemDateObj.getFullYear()
+                const itemMonth = String(itemDateObj.getMonth() + 1).padStart(2, '0')
+                const itemDay = String(itemDateObj.getDate()).padStart(2, '0')
+                const itemLocalDateStr = `${itemYear}-${itemMonth}-${itemDay}`
+                return itemLocalDateStr === specificDate
             })
         } else if (dateRange.start || dateRange.end) {
             filtered = filtered.filter(e => {
