@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner'
 import Link from 'next/link'
 import ConfirmModal from '@/components/ConfirmModal'
+import { FaCalculator } from 'react-icons/fa'
 
 interface StoreEntry {
     id: string
@@ -42,15 +43,10 @@ export default function StoreCalculatorPage() {
     // Filters
     const [searchTerm, setSearchTerm] = useState('')
     const [dateRange, setDateRange] = useState({
-        start: (() => {
-            const d = new Date();
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-        })(),
-        end: (() => {
-            const d = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        })()
+        start: '',
+        end: ''
     })
+    const [specificDate, setSpecificDate] = useState('')
     const [showFilters, setShowFilters] = useState(false)
     const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all')
 
@@ -66,6 +62,23 @@ export default function StoreCalculatorPage() {
         paidAmount: '',
         paymentStatus: 'paid' as 'pending' | 'partial' | 'paid',
     })
+
+    // Calculator state
+    const [showCalc, setShowCalc] = useState(false)
+    const [calcExpr, setCalcExpr] = useState('')
+
+    const evaluateCalc = () => {
+        try {
+            const sanitized = calcExpr.replace(/[^0-9+\-*/().]/g, '')
+            if (!sanitized) return
+            const result = new Function(`return ${sanitized}`)()
+            if (typeof result === 'number' && !isNaN(result)) {
+                setCalcExpr(Number(result.toFixed(2)).toString())
+            }
+        } catch (e) {
+            toast.error('Invalid expression')
+        }
+    }
 
     // Delete
     const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({
@@ -119,7 +132,12 @@ export default function StoreCalculatorPage() {
             )
         }
 
-        if (dateRange.start || dateRange.end) {
+        if (specificDate) {
+            filtered = filtered.filter(e => {
+                const itemDate = e.paymentDate ? e.paymentDate.split('T')[0] : ''
+                return itemDate === specificDate
+            })
+        } else if (dateRange.start || dateRange.end) {
             filtered = filtered.filter(e => {
                 const d = new Date(e.paymentDate)
                 if (dateRange.start && d < new Date(dateRange.start)) return false
@@ -132,7 +150,7 @@ export default function StoreCalculatorPage() {
             })
         }
         return filtered
-    }, [entries, searchTerm, dateRange])
+    }, [entries, searchTerm, dateRange, specificDate])
 
     const filteredEntries = useMemo(() => {
         if (statusFilter === 'all') return baseFilteredEntries
@@ -343,6 +361,7 @@ export default function StoreCalculatorPage() {
     const clearFilters = () => {
         setSearchTerm('')
         setDateRange({ start: '', end: '' })
+        setSpecificDate('')
     }
 
     const statusConfig: Record<string, { color: string; icon: any; label: string }> = {
@@ -480,10 +499,21 @@ export default function StoreCalculatorPage() {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => {
+                                    const todayStr = new Date().toISOString().split('T')[0]
+                                    setSpecificDate(todayStr)
+                                    setDateRange({ start: '', end: '' })
+                                }}
+                                className="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-[10px] font-bold uppercase hover:bg-indigo-100 transition-colors"
+                            >
+                                Today
+                            </button>
+                            <button
+                                onClick={() => {
                                     const now = new Date();
                                     const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
                                     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
                                     const end = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
+                                    setSpecificDate('')
                                     setDateRange({ start, end });
                                 }}
                                 className="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-[10px] font-bold uppercase hover:bg-indigo-100 transition-colors"
@@ -497,13 +527,23 @@ export default function StoreCalculatorPage() {
                                     const start = `${startProv.getFullYear()}-${String(startProv.getMonth() + 1).padStart(2, '0')}-01`;
                                     const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
                                     const end = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
+                                    setSpecificDate('')
                                     setDateRange({ start, end });
                                 }}
                                 className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-[10px] font-bold uppercase hover:bg-slate-200 transition-colors"
                             >
                                 Last Month
                             </button>
-                            {(searchTerm || dateRange.start || dateRange.end || statusFilter !== 'all') && (
+                            <button
+                                onClick={() => {
+                                    setSpecificDate('')
+                                    setDateRange({ start: '', end: '' })
+                                }}
+                                className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-[10px] font-bold uppercase hover:bg-slate-200 transition-colors"
+                            >
+                                All Time
+                            </button>
+                            {(searchTerm || dateRange.start || dateRange.end || specificDate || statusFilter !== 'all') && (
                                 <button onClick={() => { clearFilters(); setStatusFilter('all'); }} className="text-xs text-indigo-600 hover:text-indigo-700 font-medium">
                                     Clear All
                                 </button>
@@ -513,7 +553,7 @@ export default function StoreCalculatorPage() {
                             </button>
                         </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <label className="block text-xs font-medium text-gray-600 mb-1">Search</label>
                             <div className="relative">
@@ -528,11 +568,30 @@ export default function StoreCalculatorPage() {
                             </div>
                         </div>
                         <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1">Particular Date</label>
+                            <input
+                                type="date"
+                                value={specificDate}
+                                onChange={(e) => {
+                                    setSpecificDate(e.target.value)
+                                    if (e.target.value) {
+                                        setDateRange({ start: '', end: '' })
+                                    }
+                                }}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                            />
+                        </div>
+                        <div>
                             <label className="block text-xs font-medium text-gray-600 mb-1">From Date</label>
                             <input
                                 type="date"
                                 value={dateRange.start}
-                                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+                                onChange={(e) => {
+                                    setDateRange({ ...dateRange, start: e.target.value })
+                                    if (e.target.value) {
+                                        setSpecificDate('')
+                                    }
+                                }}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                             />
                         </div>
@@ -541,7 +600,12 @@ export default function StoreCalculatorPage() {
                             <input
                                 type="date"
                                 value={dateRange.end}
-                                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+                                onChange={(e) => {
+                                    setDateRange({ ...dateRange, end: e.target.value })
+                                    if (e.target.value) {
+                                        setSpecificDate('')
+                                    }
+                                }}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                             />
                         </div>
@@ -588,21 +652,154 @@ export default function StoreCalculatorPage() {
                                     ))}
                                 </div>
                             </div>
-                            <div>
+                            <div className="relative">
                                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Amount (₹) *</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    required
-                                    min="0.01"
-                                    value={formData.amount}
-                                    onChange={(e) => {
-                                        const val = e.target.value
-                                        setFormData({ ...formData, amount: val, paidAmount: val })
-                                    }}
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
-                                    placeholder="45000"
-                                />
+                                <div className="relative flex items-center">
+                                    <input
+                                        type="text"
+                                        required
+                                        value={formData.amount}
+                                        onChange={(e) => {
+                                            const val = e.target.value
+                                            setFormData({ ...formData, amount: val, paidAmount: val })
+                                        }}
+                                        onBlur={(e) => {
+                                            try {
+                                                const val = e.target.value.trim()
+                                                if (!val) return
+                                                const sanitized = val.replace(/[^0-9+\-*/().\s]/g, '')
+                                                const result = new Function(`return ${sanitized}`)()
+                                                if (typeof result === 'number' && !isNaN(result)) {
+                                                    const finalVal = Number(result.toFixed(2)).toString()
+                                                    setFormData(prev => ({
+                                                        ...prev,
+                                                        amount: finalVal,
+                                                        paidAmount: prev.paymentStatus === 'paid' ? finalVal : prev.paidAmount
+                                                    }))
+                                                }
+                                            } catch (err) {
+                                                // ignore
+                                            }
+                                        }}
+                                        className="w-full pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+                                        placeholder="e.g. 500+250"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowCalc(!showCalc)
+                                            if (formData.amount) {
+                                                setCalcExpr(formData.amount)
+                                            }
+                                        }}
+                                        className="absolute right-3 text-gray-400 hover:text-indigo-600 transition-colors"
+                                        title="Open Calculator"
+                                    >
+                                        <FaCalculator className="w-4 h-4" />
+                                    </button>
+                                </div>
+
+                                {showCalc && (
+                                    <div className="absolute right-0 mt-1 p-3 bg-white border border-gray-200 rounded-xl shadow-xl z-50 w-56">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-xs font-bold text-gray-700">Calculator</span>
+                                            <button type="button" onClick={() => setShowCalc(false)} className="text-gray-400 hover:text-gray-600">
+                                                <FaTimes className="w-3 h-3" />
+                                            </button>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={calcExpr}
+                                            onChange={(e) => setCalcExpr(e.target.value)}
+                                            className="w-full px-2 py-1 mb-2 border border-gray-300 rounded text-right text-sm font-mono focus:ring-1 focus:ring-indigo-500 outline-none"
+                                            placeholder="0"
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault()
+                                                    evaluateCalc()
+                                                }
+                                            }}
+                                        />
+                                        <div className="grid grid-cols-4 gap-1 text-xs">
+                                            {['C', '(', ')', '/'].map(btn => (
+                                                <button
+                                                    key={btn}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (btn === 'C') setCalcExpr('')
+                                                        else setCalcExpr(prev => prev + btn)
+                                                    }}
+                                                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded font-semibold text-gray-700"
+                                                >
+                                                    {btn}
+                                                </button>
+                                            ))}
+                                            {['7', '8', '9', '*'].map(btn => (
+                                                <button
+                                                    key={btn}
+                                                    type="button"
+                                                    onClick={() => setCalcExpr(prev => prev + btn)}
+                                                    className="p-2 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                >
+                                                    {btn}
+                                                </button>
+                                            ))}
+                                            {['4', '5', '6', '-'].map(btn => (
+                                                <button
+                                                    key={btn}
+                                                    type="button"
+                                                    onClick={() => setCalcExpr(prev => prev + btn)}
+                                                    className="p-2 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                >
+                                                    {btn}
+                                                </button>
+                                            ))}
+                                            {['1', '2', '3', '+'].map(btn => (
+                                                <button
+                                                    key={btn}
+                                                    type="button"
+                                                    onClick={() => setCalcExpr(prev => prev + btn)}
+                                                    className="p-2 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                >
+                                                    {btn}
+                                                </button>
+                                            ))}
+                                            {['0', '.', '=', 'Use'].map(btn => (
+                                                <button
+                                                    key={btn}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (btn === '=') {
+                                                            evaluateCalc()
+                                                        } else if (btn === 'Use') {
+                                                            try {
+                                                                const sanitized = calcExpr.replace(/[^0-9+\-*/().]/g, '')
+                                                                if (!sanitized) return
+                                                                const result = new Function(`return ${sanitized}`)()
+                                                                if (typeof result === 'number' && !isNaN(result)) {
+                                                                    const finalVal = Number(result.toFixed(2)).toString()
+                                                                    setFormData(prev => ({
+                                                                        ...prev,
+                                                                        amount: finalVal,
+                                                                        paidAmount: prev.paymentStatus === 'paid' ? finalVal : prev.paidAmount
+                                                                    }))
+                                                                    setShowCalc(false)
+                                                                }
+                                                            } catch (e) {
+                                                                toast.error('Invalid expression')
+                                                            }
+                                                        } else {
+                                                            setCalcExpr(prev => prev + btn)
+                                                        }
+                                                    }}
+                                                    className={`p-2 rounded font-semibold ${btn === 'Use' ? 'col-span-2 bg-indigo-600 hover:bg-indigo-700 text-white' : btn === '=' ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-700' : 'bg-gray-50 hover:bg-gray-100 text-gray-800'}`}
+                                                >
+                                                    {btn}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
