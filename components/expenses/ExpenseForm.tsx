@@ -2,7 +2,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { Expense, Order, BulkAllocation } from '@/types'
-import { FaArrowLeft, FaLayerGroup, FaChevronDown, FaChevronUp, FaTimes, FaInfoCircle } from 'react-icons/fa'
+import { FaArrowLeft, FaLayerGroup, FaChevronDown, FaChevronUp, FaTimes, FaInfoCircle, FaCalculator, FaPlus, FaTrash } from 'react-icons/fa'
 import { toast } from 'sonner'
 import Link from 'next/link'
 import { formatCurrency, getLocalISODate, getOrderDate } from '@/lib/utils'
@@ -95,6 +95,33 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
     })
     const supportsBulkAllocation = formData.category !== 'labours'
     const isBulkExpense = supportsBulkAllocation && hasMultipleSelectedOrders
+
+    // Bulk Add Mode State
+    const [entryMode, setEntryMode] = useState<'single' | 'multiple'>('single')
+    const [bulkItems, setBulkItems] = useState<Array<{
+        id: string
+        category: string
+        description: string
+        amount: string
+        recipient: string
+        notes: string
+        showCalc: boolean
+        calcExpr: string
+    }>>([
+        { id: '1', category: 'supervisor', description: '', amount: '', recipient: '', notes: '', showCalc: false, calcExpr: '' }
+    ])
+
+    const addBulkRow = () => {
+        setBulkItems([...bulkItems, { id: Math.random().toString(), category: 'supervisor', description: '', amount: '', recipient: '', notes: '', showCalc: false, calcExpr: '' }])
+    }
+
+    const removeBulkRow = (id: string) => {
+        setBulkItems(bulkItems.filter(item => item.id !== id))
+    }
+
+    const updateBulkRow = (id: string, fields: Partial<typeof bulkItems[0]>) => {
+        setBulkItems(bulkItems.map(item => item.id === id ? { ...item, ...fields } : item))
+    }
 
     useEffect(() => {
         loadData()
@@ -505,6 +532,84 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
         setSaving(true)
         setFormError('')
 
+        if (entryMode === 'multiple') {
+            const activeItems = bulkItems.filter(item => item.description.trim() || item.amount.trim())
+            if (activeItems.length === 0) {
+                const errorMessage = 'Please add at least one item description and amount'
+                setFormError(errorMessage)
+                toast.error(errorMessage)
+                setSaving(false)
+                return
+            }
+
+            for (const item of activeItems) {
+                const amt = parseFloat(item.amount)
+                if (!item.category || !item.description.trim() || !amt || amt <= 0) {
+                    const errorMessage = `Please enter valid category, description and amount for item: "${item.description || 'unnamed'}"`
+                    setFormError(errorMessage)
+                    toast.error(errorMessage)
+                    setSaving(false)
+                    return
+                }
+            }
+
+            try {
+                // Loop and create each expense
+                await Promise.all(activeItems.map(async (item) => {
+                    const amount = parseFloat(item.amount)
+                    let finalPaidAmount = 0
+                    if (formData.paymentStatus === 'pending') {
+                        finalPaidAmount = 0
+                    } else if (formData.paymentStatus === 'paid') {
+                        finalPaidAmount = amount
+                    } else {
+                        finalPaidAmount = formData.paidAmount ? parseFloat(formData.paidAmount) : 0
+                    }
+
+                    const expenseData: any = {
+                        orderId: selectedOrderIds.length === 1 ? selectedOrderIds[0] : null,
+                        category: item.category,
+                        amount: amount,
+                        paidAmount: finalPaidAmount,
+                        paymentStatus: formData.paymentStatus,
+                        description: item.description.trim(),
+                        recipient: item.recipient.trim() || null,
+                        paymentDate: formData.paymentDate,
+                        eventDate: selectedOrderIds.length === 1
+                            ? getOrderDate(orders.find(o => o.id === selectedOrderIds[0]))
+                            : null,
+                        notes: item.notes.trim() || null,
+                        calculationDetails: null,
+                        isBulkExpense: false,
+                        bulkAllocations: null,
+                        allocationMethod: null,
+                    }
+
+                    const res = await fetch('/api/expenses', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(expenseData),
+                    })
+
+                    if (!res.ok) {
+                        const err = await res.json()
+                        throw new Error(err.error || 'Failed to save')
+                    }
+                }))
+
+                toast.success('All expenses added successfully!')
+                router.push('/expenses')
+            } catch (error: any) {
+                console.error('Failed to save batch:', error)
+                const errorMessage = error.message || 'Failed to save batch'
+                setFormError(errorMessage)
+                toast.error(errorMessage)
+            } finally {
+                setSaving(false)
+            }
+            return
+        }
+
         if (!formData.category || calculatedAmount <= 0) {
             const errorMessage = 'Please fill in all required fields and ensure amount is greater than 0'
             setFormError(errorMessage)
@@ -785,7 +890,290 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                     )}
                 </div>
 
-                {/* Category and Calculation Method */}
+                {/* Mode Toggle Selector */}
+                {!expenseId && (
+                    <div className="flex border-b border-gray-200 mb-6">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEntryMode('single')
+                                setSelectedOrderIds([])
+                            }}
+                            className={`flex-1 py-3 text-center font-bold text-sm border-b-2 transition-all ${entryMode === 'single' ? 'border-primary-600 text-primary-600 bg-primary-50/10' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+                        >
+                            Single Expense
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEntryMode('multiple')
+                                if (selectedOrderIds.length > 1) {
+                                    setSelectedOrderIds([selectedOrderIds[0]])
+                                }
+                            }}
+                            className={`flex-1 py-3 text-center font-bold text-sm border-b-2 transition-all ${entryMode === 'multiple' ? 'border-primary-600 text-primary-600 bg-primary-50/10' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+                        >
+                            Multiple Expenses (Bulk Add)
+                        </button>
+                    </div>
+                )}
+
+                {entryMode === 'multiple' ? (
+                    <div className="space-y-6">
+                        {/* Payment Date & Information for the Batch */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">Payment Date *</label>
+                                <CustomDatePicker
+                                    value={formData.paymentDate}
+                                    onChange={(val) => setFormData({ ...formData, paymentDate: val })}
+                                    placeholder="dd-mm-yyyy"
+                                    className="w-full bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">Payment Status</label>
+                                <CustomSelect
+                                    value={formData.paymentStatus}
+                                    onChange={(e) => setFormData({ ...formData, paymentStatus: e.target.value as any })}
+                                    options={[
+                                        { value: 'paid', label: 'Paid' },
+                                        { value: 'pending', label: 'Pending' },
+                                    ]}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">Order Association Info</label>
+                                <div className="text-xs text-gray-500 mt-2">
+                                    {selectedOrderIds.length === 0 ? 'No event selected (General Expense)' : 'Will be linked to the selected event above.'}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Bulk Expense Items List */}
+                        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs min-w-[750px]">
+                                    <thead className="bg-gray-100 border-b border-gray-200">
+                                        <tr>
+                                            <th className="px-4 py-3 text-left font-bold text-gray-700 w-44">Category *</th>
+                                            <th className="px-4 py-3 text-left font-bold text-gray-700">Description *</th>
+                                            <th className="px-4 py-3 text-left font-bold text-gray-700 w-44">Amount *</th>
+                                            <th className="px-4 py-3 text-left font-bold text-gray-700 w-44">Recipient / Vendor</th>
+                                            <th className="px-4 py-3 text-left font-bold text-gray-700">Notes</th>
+                                            <th className="px-4 py-3 text-center font-bold text-gray-700 w-12">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200">
+                                        {bulkItems.map((item) => (
+                                            <tr key={item.id} className="hover:bg-slate-50/50">
+                                                <td className="px-3 py-2 align-top">
+                                                    <CustomSelect
+                                                        value={item.category}
+                                                        onChange={(e) => updateBulkRow(item.id, { category: e.target.value })}
+                                                        options={EXPENSE_CATEGORIES.map(cat => ({ value: cat, label: cat.toUpperCase() }))}
+                                                    />
+                                                </td>
+                                                <td className="px-3 py-2 align-top">
+                                                    <input
+                                                        type="text"
+                                                        value={item.description}
+                                                        onChange={(e) => updateBulkRow(item.id, { description: e.target.value })}
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 text-xs"
+                                                        placeholder="e.g. Vegetables, Rice..."
+                                                    />
+                                                </td>
+                                                <td className="px-3 py-2 align-top relative">
+                                                    <div className="relative flex items-center">
+                                                        <input
+                                                            type="text"
+                                                            value={item.amount}
+                                                            onChange={(e) => updateBulkRow(item.id, { amount: e.target.value })}
+                                                            onBlur={(e) => {
+                                                                try {
+                                                                    const val = e.target.value.trim()
+                                                                    if (!val) return
+                                                                    const sanitized = val.replace(/[^0-9+\-*/().\s]/g, '')
+                                                                    const result = new Function(`return ${sanitized}`)()
+                                                                    if (typeof result === 'number' && !isNaN(result)) {
+                                                                        updateBulkRow(item.id, { amount: Number(result.toFixed(2)).toString() })
+                                                                    }
+                                                                } catch (err) {}
+                                                            }}
+                                                            className="w-full pl-2 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 text-xs"
+                                                            placeholder="0.00"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const newItems = bulkItems.map(bi => {
+                                                                    if (bi.id === item.id) {
+                                                                        return { ...bi, showCalc: !bi.showCalc, calcExpr: bi.amount }
+                                                                    }
+                                                                    return bi
+                                                                })
+                                                                setBulkItems(newItems)
+                                                            }}
+                                                            className="absolute right-2 text-gray-400 hover:text-indigo-600"
+                                                            title="Calculator"
+                                                        >
+                                                            <FaCalculator className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
+
+                                                    {item.showCalc && (
+                                                        <div className="absolute right-0 mt-1 p-3 bg-white border border-gray-200 rounded-xl shadow-xl z-50 w-52">
+                                                            <div className="flex items-center justify-between mb-2">
+                                                                <span className="text-[10px] font-bold text-gray-700">Calculator</span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateBulkRow(item.id, { showCalc: false })}
+                                                                    className="text-gray-400 hover:text-gray-600"
+                                                                >
+                                                                    <FaTimes className="w-3 h-3" />
+                                                                </button>
+                                                            </div>
+                                                            <input
+                                                                type="text"
+                                                                value={item.calcExpr}
+                                                                onChange={(e) => updateBulkRow(item.id, { calcExpr: e.target.value })}
+                                                                className="w-full px-2 py-1 mb-2 border border-gray-300 rounded text-right text-xs font-mono focus:ring-1 focus:ring-indigo-500 outline-none"
+                                                                placeholder="0"
+                                                            />
+                                                            <div className="grid grid-cols-4 gap-1 text-[10px]">
+                                                                {['C', '(', ')', '/'].map(btn => (
+                                                                    <button
+                                                                        key={btn}
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            if (btn === 'C') updateBulkRow(item.id, { calcExpr: '' })
+                                                                            else updateBulkRow(item.id, { calcExpr: item.calcExpr + btn })
+                                                                        }}
+                                                                        className="p-1.5 bg-gray-100 hover:bg-gray-200 rounded font-semibold text-gray-700"
+                                                                    >
+                                                                        {btn}
+                                                                    </button>
+                                                                ))}
+                                                                {['7', '8', '9', '*'].map(btn => (
+                                                                    <button
+                                                                        key={btn}
+                                                                        type="button"
+                                                                        onClick={() => updateBulkRow(item.id, { calcExpr: item.calcExpr + btn })}
+                                                                        className="p-1.5 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                                    >
+                                                                        {btn}
+                                                                    </button>
+                                                                ))}
+                                                                {['4', '5', '6', '-'].map(btn => (
+                                                                    <button
+                                                                        key={btn}
+                                                                        type="button"
+                                                                        onClick={() => updateBulkRow(item.id, { calcExpr: item.calcExpr + btn })}
+                                                                        className="p-1.5 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                                    >
+                                                                        {btn}
+                                                                    </button>
+                                                                ))}
+                                                                {['1', '2', '3', '+'].map(btn => (
+                                                                    <button
+                                                                        key={btn}
+                                                                        type="button"
+                                                                        onClick={() => updateBulkRow(item.id, { calcExpr: item.calcExpr + btn })}
+                                                                        className="p-1.5 bg-gray-50 hover:bg-gray-100 rounded font-semibold text-gray-800"
+                                                                    >
+                                                                        {btn}
+                                                                    </button>
+                                                                ))}
+                                                                {['0', '.', '=', 'Use'].map(btn => (
+                                                                    <button
+                                                                        key={btn}
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            if (btn === '=') {
+                                                                                try {
+                                                                                    const sanitized = item.calcExpr.replace(/[^0-9+\-*/().]/g, '')
+                                                                                    if (!sanitized) return
+                                                                                    const result = new Function(`return ${sanitized}`)()
+                                                                                    if (typeof result === 'number' && !isNaN(result)) {
+                                                                                        updateBulkRow(item.id, { calcExpr: Number(result.toFixed(2)).toString() })
+                                                                                    }
+                                                                                } catch (e) {
+                                                                                    toast.error('Invalid expression')
+                                                                                }
+                                                                            } else if (btn === 'Use') {
+                                                                                try {
+                                                                                    const sanitized = item.calcExpr.replace(/[^0-9+\-*/().]/g, '')
+                                                                                    if (!sanitized) return
+                                                                                    const result = new Function(`return ${sanitized}`)()
+                                                                                    if (typeof result === 'number' && !isNaN(result)) {
+                                                                                        updateBulkRow(item.id, { amount: Number(result.toFixed(2)).toString(), showCalc: false })
+                                                                                    }
+                                                                                } catch (e) {
+                                                                                    toast.error('Invalid expression')
+                                                                                }
+                                                                            } else {
+                                                                                updateBulkRow(item.id, { calcExpr: item.calcExpr + btn })
+                                                                            }
+                                                                        }}
+                                                                        className={`p-1.5 rounded font-semibold ${btn === 'Use' ? 'col-span-2 bg-indigo-600 hover:bg-indigo-700 text-white' : btn === '=' ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-700' : 'bg-gray-50 hover:bg-gray-100 text-gray-800'}`}
+                                                                    >
+                                                                        {btn}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2 align-top">
+                                                    <input
+                                                        type="text"
+                                                        value={item.recipient}
+                                                        onChange={(e) => updateBulkRow(item.id, { recipient: e.target.value })}
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 text-xs"
+                                                        placeholder="Vendor or shop name"
+                                                    />
+                                                </td>
+                                                <td className="px-3 py-2 align-top">
+                                                    <input
+                                                        type="text"
+                                                        value={item.notes}
+                                                        onChange={(e) => updateBulkRow(item.id, { notes: e.target.value })}
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 text-xs"
+                                                        placeholder="Optional notes"
+                                                    />
+                                                </td>
+                                                <td className="px-3 py-2 text-center align-middle">
+                                                    <button
+                                                        type="button"
+                                                        disabled={bulkItems.length === 1}
+                                                        onClick={() => removeBulkRow(item.id)}
+                                                        className="p-1 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400 transition-colors"
+                                                        title="Delete Row"
+                                                    >
+                                                        <FaTrash className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {/* Add Row Button */}
+                        <div className="flex justify-start">
+                            <button
+                                type="button"
+                                onClick={addBulkRow}
+                                className="flex items-center gap-1.5 px-4 py-2 border border-dashed border-indigo-300 rounded-lg text-indigo-600 hover:bg-indigo-50 font-semibold text-xs active:scale-95 transition-all"
+                            >
+                                <FaPlus className="w-3 h-3" /> Add Another Row
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        {/* Category and Calculation Method */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 relative z-10">
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">Category *</label>
@@ -1230,7 +1618,10 @@ export default function ExpenseForm({ id: expenseId }: ExpenseFormProps) {
                     </div>
                 )}
 
-                <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                
+                    </>
+                )}
+<div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                     <button type="button" onClick={() => router.push('/expenses')} className="px-6 py-2.5 border border-primary-500 text-primary-600 rounded-xl font-bold hover:bg-primary-50 hover:border-primary-600 active:scale-95 transition-all shadow-sm">Cancel</button>
                     <button type="submit" disabled={saving} className="px-10 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-bold shadow-md disabled:bg-gray-400 transition-all">
                         {saving ? 'Saving...' : expenseId ? 'Update Expense' : 'Create Expense'}
