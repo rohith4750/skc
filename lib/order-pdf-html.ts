@@ -639,6 +639,69 @@ export function buildOrderPdfHtml(
         ` : ""}
 
         ${
+          !hideBillDetails &&
+          Array.isArray((bill as any)?.paymentHistory) &&
+          (bill as any).paymentHistory.filter(
+            (p: any) =>
+              p?.source !== "bill_note" &&
+              (Number(p?.amount) > 0 || p?.source === "booking" || p?.source === "payment")
+          ).length > 0
+            ? `
+        <div class="pdf-row" style="margin-top: 15px; border: 2px solid ${themeColor}; padding: 0; page-break-inside: avoid; break-inside: avoid;">
+            <!-- Box Header -->
+            <div style="padding: 6px 12px; font-weight: 800; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid ${themeColor}; background-color: ${isQuotation ? '#f5f3ff' : 'transparent'}; color: ${themeColor}; display: flex; justify-content: space-between; align-items: center;">
+                <span>ADVANCE & PAYMENT HISTORY</span>
+                <span style="font-weight: 800; font-size: 11px;">TOTAL ADVANCE PAID: ${formatCurrency(finalPaid)}</span>
+            </div>
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background-color: ${isQuotation ? '#f5f3ff' : '#f9f9f9'}; border-bottom: 2px solid ${themeColor};">
+                        <th style="padding: 6px 10px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: ${themeColor};">Date & Time</th>
+                        <th style="padding: 6px 10px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: ${themeColor};">Mode / Source</th>
+                        <th style="padding: 6px 10px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: ${themeColor};">Details / Notes</th>
+                        <th style="padding: 6px 10px; text-align: right; font-size: 10px; font-weight: 800; text-transform: uppercase; color: ${themeColor};">Amount Received</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${((bill as any).paymentHistory as any[])
+                      .filter(
+                        (p: any) =>
+                          p?.source !== "bill_note" &&
+                          (Number(p?.amount) > 0 || p?.source === "booking" || p?.source === "payment")
+                      )
+                      .map((p: any) => {
+                        const dateObj = p.date ? new Date(p.date) : new Date();
+                        const formattedDt = !isNaN(dateObj.getTime())
+                          ? dateObj.toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })
+                          : String(p.date || "");
+                        const method = p.method ? String(p.method).toUpperCase() : p.source === "booking" ? "ADVANCE" : "PAYMENT";
+                        const note = p.notes || (p.source === "booking" ? "Booking Advance" : "Payment recorded");
+                        const amt = formatCurrency(Number(p.amount || 0));
+                        return `
+                          <tr style="border-bottom: 1px solid #ddd;">
+                              <td style="padding: 6px 10px; font-size: 10px; font-weight: 600; color: #000;">${formattedDt}</td>
+                              <td style="padding: 6px 10px; font-size: 10px; font-weight: 800; color: #000;">${method}</td>
+                              <td style="padding: 6px 10px; font-size: 10px; font-weight: 500; color: #333;">${note}</td>
+                              <td style="padding: 6px 10px; font-size: 10px; font-weight: 800; text-align: right; color: #000;">+${amt}</td>
+                          </tr>
+                        `;
+                      })
+                      .join("")}
+                </tbody>
+            </table>
+        </div>
+            `
+            : ""
+        }
+
+        ${
           billNote && !hideBillDetails
             ? `
         <div class="pdf-row" style="margin-top: 10px; border: 1px solid #ddd; background-color: #fafafa; border-radius: 6px; padding: 8px 10px; page-break-inside: avoid; break-inside: avoid;">

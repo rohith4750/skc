@@ -23,49 +23,85 @@ import Link from 'next/link'
 import ConfirmModal from '@/components/ConfirmModal'
 import { FaCalculator } from 'react-icons/fa'
 
-interface StoreEntry {
-    id: string
-    description: string
-    amount: number
-    recipient: string | null
-    notes: string | null
-    paymentDate: string
-    paymentStatus: string
-    paidAmount: number
-    createdAt: string
-}
+import { useStoreCalculatorStore, StoreCalculatorState, RoughBill } from '@/lib/stores/useStoreCalculatorStore'
+import { useHydratedStore } from '@/lib/hooks/useHydratedStore'
 
 export default function StoreCalculatorPage() {
-    const [entries, setEntries] = useState<StoreEntry[]>([])
-    const [loading, setLoading] = useState(true)
-    const [saving, setSaving] = useState(false)
+    const store = useStoreCalculatorStore()
+    const hydratedRoughBills = useHydratedStore<StoreCalculatorState, RoughBill[]>(
+        useStoreCalculatorStore,
+        (s) => s.roughBills,
+        []
+    )
 
-    // Filters
-    const [searchTerm, setSearchTerm] = useState('')
-    const [dateRange, setDateRange] = useState({
-        start: '',
-        end: ''
-    })
-    const [specificDate, setSpecificDate] = useState('')
-    const [showFilters, setShowFilters] = useState(false)
-    const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all')
+    const {
+        entries,
+        loading,
+        saving,
+        searchTerm,
+        dateRange,
+        specificDate,
+        showFilters,
+        statusFilter,
+        showForm,
+        editingId,
+        formData,
+        showCalc,
+        calcExpr,
+        deleteConfirm,
+        showRoughForm,
+        roughName,
+        roughPlates,
+        roughRate,
+        setSearchTerm,
+        setDateRange,
+        setSpecificDate,
+        setShowFilters,
+        setStatusFilter,
+        setShowForm,
+        setFormData,
+        resetForm,
+        setShowCalc,
+        setCalcExpr,
+        setDeleteConfirm,
+        setShowRoughForm,
+        setRoughName,
+        setRoughPlates,
+        setRoughRate,
+        addRoughBill,
+        deleteRoughBill,
+        loadEntries,
+        handleSubmit,
+        confirmDelete,
+        handleMarkAsPaid,
+        clearFilters,
+        handleEdit,
+    } = store
 
-    // Form state
-    const [showForm, setShowForm] = useState(false)
-    const [editingId, setEditingId] = useState<string | null>(null)
-    const [formData, setFormData] = useState({
-        description: '',
-        amount: '',
-        recipient: '',
-        notes: '',
-        paymentDate: new Date().toISOString().split('T')[0],
-        paidAmount: '',
-        paymentStatus: 'paid' as 'pending' | 'partial' | 'paid',
-    })
+    useEffect(() => {
+        loadEntries()
+    }, [])
 
-    // Calculator state
-    const [showCalc, setShowCalc] = useState(false)
-    const [calcExpr, setCalcExpr] = useState('')
+    const handleAddRoughBill = () => {
+        const platesNum = parseFloat(roughPlates) || 0
+        const rateNum = parseFloat(roughRate) || 0
+        if (!roughName.trim() || platesNum <= 0 || rateNum <= 0) {
+            toast.error('Please enter name, plates and rate per plate')
+            return
+        }
+
+        const targetDate = specificDate || dateRange.start || new Date().toISOString().split('T')[0]
+        addRoughBill({
+            date: targetDate,
+            name: roughName.trim(),
+            plates: platesNum,
+            rate: rateNum,
+        })
+    }
+
+    const handleDeleteRoughBill = (id: string) => {
+        deleteRoughBill(id)
+    }
 
     const evaluateCalc = () => {
         try {
@@ -80,102 +116,7 @@ export default function StoreCalculatorPage() {
         }
     }
 
-    // Delete
-    const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({
-        isOpen: false,
-        id: null,
-    })
-
-    // Rough bill manual estimator states
-    const [roughBills, setRoughBills] = useState<Array<{
-        id: string
-        date: string
-        name: string
-        plates: number
-        rate: number
-    }>>([])
-    const [showRoughForm, setShowRoughForm] = useState(false)
-    const [roughName, setRoughName] = useState('')
-    const [roughPlates, setRoughPlates] = useState('')
-    const [roughRate, setRoughRate] = useState('')
-
-    useEffect(() => {
-        loadEntries()
-        const stored = localStorage.getItem('store_rough_bills')
-        if (stored) {
-            try {
-                setRoughBills(JSON.parse(stored))
-            } catch (e) {
-                console.error(e)
-            }
-        }
-    }, [])
-
-    const saveRoughBills = (newBills: any[]) => {
-        setRoughBills(newBills)
-        localStorage.setItem('store_rough_bills', JSON.stringify(newBills))
-    }
-
-    const handleAddRoughBill = () => {
-        const platesNum = parseFloat(roughPlates) || 0
-        const rateNum = parseFloat(roughRate) || 0
-        if (!roughName.trim() || platesNum <= 0 || rateNum <= 0) {
-            toast.error('Please enter name, plates and rate per plate')
-            return
-        }
-
-        const targetDate = specificDate || dateRange.start || new Date().toISOString().split('T')[0]
-
-        const newBill = {
-            id: Math.random().toString(36).substring(2, 9),
-            date: targetDate,
-            name: roughName.trim(),
-            plates: platesNum,
-            rate: rateNum
-        }
-
-        saveRoughBills([...roughBills, newBill])
-        setRoughName('')
-        setRoughPlates('')
-        setRoughRate('')
-        setShowRoughForm(false)
-        toast.success('Rough bill added!')
-    }
-
-    const handleDeleteRoughBill = (id: string) => {
-        saveRoughBills(roughBills.filter(b => b.id !== id))
-        toast.success('Rough bill removed!')
-    }
-
-    const loadEntries = async () => {
-        try {
-            setLoading(true)
-            const res = await fetch('/api/expenses')
-            if (!res.ok) throw new Error('Failed to fetch')
-            const allExpenses = await res.json()
-            // Filter only store category expenses
-            const storeExpenses = allExpenses
-                .filter((e: any) => e.category === 'store')
-                .map((e: any) => ({
-                    id: e.id,
-                    description: e.description || 'Store Expense',
-                    amount: typeof e.amount === 'string' ? parseFloat(e.amount) : Number(e.amount || 0),
-                    recipient: e.recipient,
-                    notes: e.notes,
-                    paymentDate: e.paymentDate,
-                    paymentStatus: (e.paymentStatus || 'pending').toLowerCase(),
-                    paidAmount: typeof e.paidAmount === 'string' ? parseFloat(e.paidAmount) : Number(e.paidAmount || 0),
-                    createdAt: e.createdAt,
-                }))
-                .sort((a: StoreEntry, b: StoreEntry) => new Date(a.paymentDate).getTime() - new Date(b.paymentDate).getTime())
-            setEntries(storeExpenses)
-        } catch (error) {
-            console.error('Failed to load store entries:', error)
-            toast.error('Failed to load store entries')
-        } finally {
-            setLoading(false)
-        }
-    }
+    const roughBills = hydratedRoughBills
 
     const baseFilteredEntries = useMemo(() => {
         let filtered = entries
@@ -225,7 +166,7 @@ export default function StoreCalculatorPage() {
     }, [baseFilteredEntries, statusFilter])
 
     const matchedRoughBills = useMemo(() => {
-        return roughBills.filter(bill => {
+        return (roughBills || []).filter((bill: any) => {
             if (specificDate) {
                 return bill.date === specificDate
             }
@@ -244,7 +185,7 @@ export default function StoreCalculatorPage() {
     }, [roughBills, specificDate, dateRange])
 
     const totalRoughRevenue = useMemo(() => {
-        return matchedRoughBills.reduce((sum, b) => sum + (b.plates * b.rate), 0)
+        return matchedRoughBills.reduce((sum: number, b: any) => sum + (b.plates * b.rate), 0)
     }, [matchedRoughBills])
 
     const totalAmount = useMemo(() => baseFilteredEntries.reduce((sum, e) => sum + e.amount, 0), [baseFilteredEntries])
@@ -304,149 +245,8 @@ export default function StoreCalculatorPage() {
         return Object.entries(monthly).slice(0, 6)
     }, [baseFilteredEntries])
 
-    const resetForm = () => {
-        setFormData({
-            description: '',
-            amount: '',
-            recipient: '',
-            notes: '',
-            paymentDate: new Date().toISOString().split('T')[0],
-            paidAmount: '',
-            paymentStatus: 'paid',
-        })
-        setEditingId(null)
-        setShowForm(false)
-    }
-
-    const handleEdit = (entry: StoreEntry) => {
-        setFormData({
-            description: entry.description,
-            amount: entry.amount.toString(),
-            recipient: entry.recipient || '',
-            notes: entry.notes || '',
-            paymentDate: entry.paymentDate?.split('T')[0] || new Date().toISOString().split('T')[0],
-            paidAmount: entry.paidAmount?.toString() || '0',
-            paymentStatus: entry.paymentStatus as 'pending' | 'partial' | 'paid',
-        })
-        setEditingId(entry.id)
-        setShowForm(true)
-        // Scroll to form
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        const amount = parseFloat(formData.amount)
-        if (!formData.description.trim() || !amount || amount <= 0) {
-            toast.error('Please enter description and a valid amount')
-            return
-        }
-
-        setSaving(true)
-        try {
-            // Logic to determine final paid amount
-            let finalPaidAmount = 0
-            if (formData.paymentStatus === 'pending') {
-                finalPaidAmount = 0
-            } else if (formData.paymentStatus === 'paid') {
-                finalPaidAmount = amount
-            } else {
-                finalPaidAmount = formData.paidAmount ? parseFloat(formData.paidAmount) : 0
-            }
-
-            const expenseData = {
-                orderId: null,
-                category: 'store',
-                amount: amount,
-                paidAmount: finalPaidAmount,
-                paymentStatus: formData.paymentStatus,
-                description: formData.description.trim(),
-                recipient: formData.recipient.trim() || null,
-                paymentDate: formData.paymentDate,
-                eventDate: null,
-                notes: formData.notes.trim() || null,
-                calculationDetails: null,
-                isBulkExpense: false,
-                bulkAllocations: null,
-                allocationMethod: null,
-            }
-
-            const url = editingId ? `/api/expenses/${editingId}` : '/api/expenses'
-            const method = editingId ? 'PUT' : 'POST'
-
-            const res = await fetch(url, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(expenseData),
-            })
-
-            if (!res.ok) {
-                const err = await res.json()
-                throw new Error(err.error || 'Failed to save')
-            }
-
-            toast.success(editingId ? 'Entry updated!' : 'Entry added!')
-            resetForm()
-            await loadEntries()
-        } catch (error: any) {
-            console.error('Failed to save:', error)
-            toast.error(error.message || 'Failed to save entry')
-        } finally {
-            setSaving(false)
-        }
-    }
-
     const handleDelete = (id: string) => {
         setDeleteConfirm({ isOpen: true, id })
-    }
-
-    const confirmDelete = async () => {
-        if (!deleteConfirm.id) return
-        try {
-            const res = await fetch(`/api/expenses/${deleteConfirm.id}`, { method: 'DELETE' })
-            if (!res.ok) throw new Error('Failed to delete')
-            toast.success('Entry deleted!')
-            setDeleteConfirm({ isOpen: false, id: null })
-            await loadEntries()
-        } catch (error) {
-            console.error('Failed to delete:', error)
-            toast.error('Failed to delete entry')
-            setDeleteConfirm({ isOpen: false, id: null })
-        }
-    }
-
-    const handleMarkAsPaid = async (entry: StoreEntry) => {
-        try {
-            const res = await fetch(`/api/expenses/${entry.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    orderId: null,
-                    category: 'store',
-                    amount: entry.amount,
-                    paidAmount: entry.amount,
-                    paymentStatus: 'paid',
-                    description: entry.description,
-                    recipient: entry.recipient,
-                    paymentDate: entry.paymentDate,
-                    eventDate: null,
-                    notes: entry.notes,
-                    calculationDetails: null,
-                }),
-            })
-            if (!res.ok) throw new Error('Failed to update')
-            toast.success('Marked as paid!')
-            await loadEntries()
-        } catch (error) {
-            console.error('Failed to mark as paid:', error)
-            toast.error('Failed to mark as paid')
-        }
-    }
-
-    const clearFilters = () => {
-        setSearchTerm('')
-        setDateRange({ start: '', end: '' })
-        setSpecificDate('')
     }
 
     const statusConfig: Record<string, { color: string; icon: any; label: string }> = {

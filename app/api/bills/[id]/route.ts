@@ -61,6 +61,7 @@ export async function PUT(
     const paymentNotes = data.paymentNotes || "";
     const billNote =
       typeof data.billNote === "string" ? data.billNote.trim() : undefined;
+    const paymentDate = data.paymentDate;
 
     if (!validateEnum(status, ["pending", "partial", "paid"])) {
       return NextResponse.json({ error: "Invalid status" }, { status: 400 });
@@ -102,7 +103,7 @@ export async function PUT(
               totalPaid: paidAmount,
               remainingAmount,
               status,
-              date: new Date().toISOString(),
+              date: paymentDate || new Date().toISOString(),
               source: "payment",
               method: paymentMethod,
               notes: paymentNotes,

@@ -79,21 +79,38 @@ const CATEGORY_COLORS: Record<string, string> = {
   other: 'bg-gray-100 text-gray-800 border-gray-200',
 }
 
+import { useExpenseStore } from '@/lib/stores/useExpenseStore'
+
 export default function ExpensesPage() {
   const router = useRouter()
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
-  const [selectedOrder, setSelectedOrder] = useState<string>('all')
-  const [selectedCategory, setSelectedCategory] = useState<string>('all')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1)
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
-  const [filterDate, setFilterDate] = useState<string>('')
+  const expenseStore = useExpenseStore()
+
+  const {
+    expenses,
+    orders,
+    loading,
+    selectedOrder,
+    selectedCategory,
+    searchTerm,
+    selectedMonth,
+    selectedYear,
+    filterDate,
+    viewMode,
+    setSelectedOrder,
+    setSelectedCategory,
+    setSearchTerm,
+    setSelectedMonth,
+    setSelectedYear,
+    setFilterDate,
+    setViewMode,
+    fetchExpensesData,
+    deleteExpense: deleteExpenseFromStore,
+    clearAllFilters,
+  } = expenseStore
+
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState<number>(10)
   const [showFilters, setShowFilters] = useState(false)
-  const [viewMode, setViewMode] = useState<'events' | 'items'>('events')
   const [eventModalOrderId, setEventModalOrderId] = useState<string | null>(null)
   const [expandedGroupedEventId, setExpandedGroupedEventId] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({
@@ -103,34 +120,8 @@ export default function ExpensesPage() {
   const [expandedBulkExpenseId, setExpandedBulkExpenseId] = useState<string | null>(null)
 
   useEffect(() => {
-    loadData()
+    fetchExpensesData()
   }, [])
-
-  const loadData = async () => {
-    try {
-      setLoading(true)
-      const [expensesRes, ordersRes] = await Promise.all([
-        fetch('/api/expenses'),
-        fetch('/api/orders'),
-      ])
-
-      if (!expensesRes.ok) throw new Error('Failed to fetch expenses')
-      if (!ordersRes.ok) throw new Error('Failed to fetch orders')
-
-      const [allExpenses, allOrders] = await Promise.all([
-        expensesRes.json(),
-        ordersRes.json(),
-      ])
-
-      setExpenses(allExpenses)
-      setOrders(allOrders)
-    } catch (error) {
-      console.error('Failed to load data:', error)
-      toast.error('Failed to load data. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const filteredExpenses = useMemo(() => {
     let filtered = expenses
@@ -283,7 +274,7 @@ export default function ExpensesPage() {
         throw new Error(error.error || 'Failed to delete expense')
       }
 
-      await loadData()
+      await fetchExpensesData()
       toast.success('Expense deleted successfully!')
       setDeleteConfirm({ isOpen: false, id: null })
     } catch (error: any) {
@@ -318,7 +309,7 @@ export default function ExpensesPage() {
         throw new Error(error.error || 'Failed to mark expense as paid')
       }
 
-      await loadData()
+      await fetchExpensesData()
       toast.success('Expense marked as paid successfully!')
     } catch (error: any) {
       console.error('Failed to mark expense as paid:', error)

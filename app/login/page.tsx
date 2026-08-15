@@ -56,11 +56,18 @@ function LoginPageContent() {
   const [isLoading, setIsLoading] = useState(false)
   const [formError, setFormError] = useState('')
 
+  const redirectPath = searchParams?.get('redirect') || '/'
+
   useEffect(() => {
+    // Prefetch destination pages to make post-login navigation instant (0ms delay)
+    router.prefetch(redirectPath)
+    router.prefetch('/orders')
+    router.prefetch('/expenses')
+
     if (isLoggedIn() && getToken()) {
-      router.push('/')
+      router.replace(redirectPath)
     }
-  }, [router])
+  }, [router, redirectPath])
 
   useEffect(() => {
     const reason = searchParams?.get('reason')

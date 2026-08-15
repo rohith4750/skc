@@ -10,9 +10,14 @@ import { getCustomerTableConfig } from '@/components/table-configs'
 import ConfirmModal from '@/components/ConfirmModal'
 import Link from 'next/link'
 
+import { useCustomerStore } from '@/lib/stores/useCustomerStore'
+
 export default function CustomersPage() {
   const router = useRouter()
-  const [customers, setCustomers] = useState<Customer[]>([])
+  const customers = useCustomerStore((s) => s.customers)
+  const fetchCustomers = useCustomerStore((s) => s.fetchCustomers)
+  const deleteCustomer = useCustomerStore((s) => s.deleteCustomer)
+
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
@@ -22,18 +27,8 @@ export default function CustomersPage() {
   })
 
   useEffect(() => {
-    loadCustomers()
-  }, [])
-
-  const loadCustomers = async () => {
-    try {
-      const data = await Storage.getCustomers()
-      setCustomers(data)
-    } catch (error) {
-      console.error('Failed to load customers:', error)
-      toast.error('Failed to load customers. Please try again.')
-    }
-  }
+    fetchCustomers()
+  }, [fetchCustomers])
 
   const handleEdit = (customer: Customer) => {
     router.push(`/customers/edit/${customer.id}`)
@@ -45,24 +40,8 @@ export default function CustomersPage() {
 
   const confirmDelete = async () => {
     if (!deleteConfirm.id) return
-    try {
-      const response = await fetch(`/api/customers/${deleteConfirm.id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.details || errorData.error || 'Failed to delete customer')
-      }
-
-      await loadCustomers()
-      toast.success('Customer deleted successfully!')
-      setDeleteConfirm({ isOpen: false, id: null })
-    } catch (error: any) {
-      console.error('Failed to delete customer:', error)
-      toast.error(error.message || 'Failed to delete customer. Please try again.')
-      setDeleteConfirm({ isOpen: false, id: null })
-    }
+    await deleteCustomer(deleteConfirm.id)
+    setDeleteConfirm({ isOpen: false, id: null })
   }
 
   const filteredCustomers = useMemo(() => {

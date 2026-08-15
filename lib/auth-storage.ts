@@ -80,6 +80,8 @@ export function getStoredPermissions(): string[] {
 /**
  * Set auth after login: token in sessionStorage, user/role/permissions in localStorage.
  */
+import { useAuthStore } from '@/lib/stores/useAuthStore'
+
 export function setAuth(
   token: string,
   user: StoredUser,
@@ -98,6 +100,13 @@ export function setAuth(
   if (rememberMe !== undefined) {
     local.setItem(REMEMBER_ME_KEY, rememberMe ? 'true' : 'false')
   }
+
+  // Synchronize Zustand store immediately
+  useAuthStore.getState().setUser({
+    id: user.id,
+    username: user.username,
+    role: user.role,
+  })
 }
 
 /**
@@ -114,4 +123,7 @@ export function clearAuth(): void {
     local.removeItem(USER_KEY)
     local.removeItem(REMEMBER_ME_KEY)
   }
+
+  // Reset Zustand auth state immediately
+  useAuthStore.getState().logout()
 }

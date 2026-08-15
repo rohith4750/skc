@@ -197,9 +197,30 @@ export async function PUT(
         : null;
     const paymentMethod = data.paymentMethod || "cash";
     const paymentNotes = data.paymentNotes || "";
-    const paymentHistoryDateIso = paymentDate
-      ? new Date(`${paymentDate}T00:00:00`).toISOString()
-      : new Date().toISOString();
+
+    const now = new Date();
+    let paymentHistoryDateIso = now.toISOString();
+    if (paymentDate) {
+      if (paymentDate.includes("T")) {
+        const parsed = new Date(paymentDate);
+        if (!isNaN(parsed.getTime())) {
+          paymentHistoryDateIso = parsed.toISOString();
+        }
+      } else {
+        const parts = paymentDate.split("-").map(Number);
+        if (parts.length === 3) {
+          const dateObj = new Date(
+            parts[0],
+            parts[1] - 1,
+            parts[2],
+            now.getHours(),
+            now.getMinutes(),
+            now.getSeconds()
+          );
+          paymentHistoryDateIso = dateObj.toISOString();
+        }
+      }
+    }
 
     const existingOrder = await prisma.order.findUnique({
       where: { id: params.id },

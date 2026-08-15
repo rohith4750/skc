@@ -1139,8 +1139,15 @@ export default function BillsPage() {
                             <div key={idx} className="group relative flex flex-col p-3 bg-slate-50 rounded-xl border-l-4 border-emerald-500 hover:bg-slate-100 transition-all">
                               <div className="flex items-center justify-between">
                                 <div>
-                                  <p className="text-sm font-bold text-slate-800">+{formatCurrency(p.amount)}</p>
-                                  <p className="text-[10px] text-slate-500 uppercase tracking-tight">{p.method} · {formatDateTime(p.date)}</p>
+                                  <div className="flex items-center gap-2">
+                                    <p className="text-sm font-bold text-slate-800">+{formatCurrency(p.amount)}</p>
+                                    <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-100 text-emerald-800 tracking-wider">
+                                      {p.method || (p.source === 'booking' ? 'ADVANCE' : 'PAYMENT')}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                                    📅 {formatDateTime(p.date)}
+                                  </p>
                                 </div>
                                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                   <button

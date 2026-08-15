@@ -15,9 +15,15 @@ import { CustomSelect } from '@/components/ui/CustomSelect'
 import { getRequest, deleteRequest, putRequest } from '@/lib/api/api'
 import { apiUrl } from '@/lib/api/apiUrl'
 
+import { useOrderStore } from '@/lib/stores/useOrderStore'
+
 export default function OrdersListPage() {
   const router = useRouter()
-  const [orders, setOrders] = useState<Order[]>([])
+  const orders = useOrderStore((s) => s.orders)
+  const loading = useOrderStore((s) => s.loading)
+  const fetchOrders = useOrderStore((s) => s.fetchOrders)
+  const deleteOrder = useOrderStore((s) => s.deleteOrder)
+
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage] = useState(15)
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({
@@ -26,46 +32,35 @@ export default function OrdersListPage() {
   })
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [customerSearch, setCustomerSearch] = useState<string>('')
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    loadData()
-  }, [])
+    fetchOrders()
+  }, [fetchOrders])
 
   useEffect(() => {
     setCurrentPage(1)
   }, [statusFilter, customerSearch])
 
-  const loadData = async () => {
-    setLoading(true)
-    try {
-      const allOrders = await getRequest({ url: apiUrl.GET_getAllOrders }) as Order[]
-      setOrders(allOrders)
-    } catch (error) {
-      console.error('Failed to load orders:', error)
-      toast.error('Failed to load orders')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const filteredOrders = useMemo(() => {
     let filtered = orders
 
     if (statusFilter !== 'all') {
-      filtered = filtered.filter(order => order.status === statusFilter)
+      filtered = filtered.filter((order) => order.status === statusFilter)
     }
 
     if (customerSearch) {
       const searchLower = customerSearch.toLowerCase()
-      filtered = filtered.filter(order =>
-        order.customer?.name?.toLowerCase().includes(searchLower) ||
-        order.customer?.phone?.includes(customerSearch) ||
-        (order as any).eventName?.toLowerCase().includes(searchLower)
+      filtered = filtered.filter(
+        (order) =>
+          order.customer?.name?.toLowerCase().includes(searchLower) ||
+          order.customer?.phone?.includes(customerSearch) ||
+          (order as any).eventName?.toLowerCase().includes(searchLower)
       )
     }
 
-    return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    return filtered.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
   }, [orders, statusFilter, customerSearch])
 
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage)
@@ -74,13 +69,7 @@ export default function OrdersListPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this order?')) return
-    try {
-      await deleteRequest({ url: apiUrl.DEL_deleteOrder(id) })
-      toast.success('Order deleted')
-      loadData()
-    } catch (error) {
-      toast.error('Failed to delete order')
-    }
+    await deleteOrder(id)
   }
 
   return (
