@@ -267,6 +267,7 @@ model User {
   username          String   @unique
   email             String   @unique
   passwordHash      String
+  mobilePinHash     String?  @unique // HMAC-SHA256 (keyed with server secret) of the 6-digit mobile PIN; the PIN alone identifies the user, so it must be unique. null = PIN login disabled
   role              UserRole @default(admin) // "admin" or "super_admin" only
   permissions       String[] @default([])
   resetToken        String?
@@ -305,6 +306,18 @@ model LoginAuditLog {
   failReason  String?  // If login failed, store reason
 
   @@map("login_audit_logs")
+}
+
+// Failed/in-flight PIN-only login attempts, used to throttle PIN guessing per IP and globally.
+// Rows are removed on successful login and pruned after a day.
+model PinLoginAttempt {
+  id        String   @id @default(uuid())
+  ipAddress String
+  createdAt DateTime @default(now())
+
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
+  @@map("pin_login_attempts")
 }
 
 model Workforce {

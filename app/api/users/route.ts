@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
-import { isEmail, isNonEmptyString, validateRequiredFields } from '@/lib/validation'
+import { isEmail, isMobilePin, isNonEmptyString, validateRequiredFields } from '@/lib/validation'
 import { requireAuth } from '@/lib/require-auth'
+import { pinDigest } from '@/lib/pin'
+import { publicUserSelect, toPublicUser } from '@/lib/public-user'
 
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request)
@@ -21,17 +23,9 @@ export async function GET(request: NextRequest) {
     const users = await prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      }
+      select: publicUserSelect,
     })
-    return NextResponse.json(users)
+    return NextResponse.json(users.map(toPublicUser))
   } catch (error: any) {
     console.error('Error fetching users:', error)
     return NextResponse.json(
@@ -89,7 +83,24 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Hash password
+    // Optional mobile PIN (exactly 6 digits). The mobile app signs in with the PIN alone,
+    // so it identifies the user and must be unique. null / "" / omitted = no mobile login.
+    const hasPin = data.mobilePin !== undefined && data.mobilePin !== null && data.mobilePin !== ''
+    if (hasPin && !isMobilePin(data.mobilePin)) {
+      return NextResponse.json(
+        { error: 'Mobile PIN must be exactly 6 digits (send it as a string, e.g. "012345")' },
+        { status: 400 }
+      )
+    }
+    const mobilePinHash = hasPin ? pinDigest(data.mobilePin) : null
+    if (mobilePinHash && (await prisma.user.findUnique({ where: { mobilePinHash }, select: { id: true } }))) {
+      return NextResponse.json(
+        { error: 'This PIN is already used by another user. Choose a different PIN.' },
+        { status: 409 }
+      )
+    }
+
+    // Hash password (never stored in plain text)
     const passwordHash = await bcrypt.hash(data.password, 10)
 
     // Create user
@@ -98,24 +109,23 @@ export async function POST(request: NextRequest) {
         username: data.username,
         email: data.email,
         passwordHash,
+        mobilePinHash,
         role: data.role,
         isActive: data.isActive !== undefined ? data.isActive : true,
       },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      }
+      select: publicUserSelect,
     })
 
-    return NextResponse.json(user, { status: 201 })
+    return NextResponse.json(toPublicUser(user), { status: 201 })
   } catch (error: any) {
     console.error('Error creating user:', error)
     if (error.code === 'P2002') {
+      if (String(error.meta?.target).includes('mobilePinHash')) {
+        return NextResponse.json(
+          { error: 'This PIN is already used by another user. Choose a different PIN.' },
+          { status: 409 }
+        )
+      }
       return NextResponse.json(
         { error: 'User with this username or email already exists' },
         { status: 409 }

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
-import { isEmail, isNonEmptyString } from '@/lib/validation'
+import { isEmail, isMobilePin, isNonEmptyString } from '@/lib/validation'
 
 import { requireAuth } from '@/lib/require-auth'
+import { pinDigest } from '@/lib/pin'
+import { publicUserSelect, toPublicUser } from '@/lib/public-user'
 
 export async function GET(
   request: NextRequest,
@@ -17,15 +19,7 @@ export async function GET(
   try {
     const user = await prisma.user.findUnique({
       where: { id: params.id },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      }
+      select: publicUserSelect,
     })
 
     if (!user) {
@@ -43,7 +37,7 @@ export async function GET(
       )
     }
 
-    return NextResponse.json(user)
+    return NextResponse.json(toPublicUser(user))
   } catch (error: any) {
     console.error('Error fetching user:', error)
     return NextResponse.json(
@@ -114,6 +108,27 @@ export async function PUT(
     if (data.password !== undefined && (!isNonEmptyString(data.password) || data.password.length < 6)) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
     }
+    // mobilePin: omitted = leave as is, null or "" = remove mobile login, else 6-digit string = set/reset.
+    // The PIN alone identifies the user in the mobile app, so it must be unique.
+    const clearPin = data.mobilePin === null || data.mobilePin === ''
+    if (data.mobilePin !== undefined && !clearPin && !isMobilePin(data.mobilePin)) {
+      return NextResponse.json(
+        { error: 'Mobile PIN must be exactly 6 digits (send it as a string, e.g. "012345")' },
+        { status: 400 }
+      )
+    }
+    if (data.mobilePin !== undefined && !clearPin) {
+      const taken = await prisma.user.findFirst({
+        where: { mobilePinHash: pinDigest(data.mobilePin), NOT: { id: params.id } },
+        select: { id: true },
+      })
+      if (taken) {
+        return NextResponse.json(
+          { error: 'This PIN is already used by another user. Choose a different PIN.' },
+          { status: 409 }
+        )
+      }
+    }
 
     // Build update data
     const updateData: any = {}
@@ -128,23 +143,26 @@ export async function PUT(
       updateData.passwordHash = await bcrypt.hash(data.password, 10)
     }
 
+    // Set / reset / remove the mobile PIN
+    if (data.mobilePin !== undefined) {
+      updateData.mobilePinHash = clearPin ? null : pinDigest(data.mobilePin)
+    }
+
     const user = await prisma.user.update({
       where: { id: params.id },
       data: updateData,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      }
+      select: publicUserSelect,
     })
 
-    return NextResponse.json(user)
+    return NextResponse.json(toPublicUser(user))
   } catch (error: any) {
     console.error('Error updating user:', error)
+    if (error.code === 'P2002' && String(error.meta?.target).includes('mobilePinHash')) {
+      return NextResponse.json(
+        { error: 'This PIN is already used by another user. Choose a different PIN.' },
+        { status: 409 }
+      )
+    }
     if (error.code === 'P2002') {
       return NextResponse.json(
         { error: 'User with this username or email already exists' },

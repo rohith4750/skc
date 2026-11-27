@@ -17,6 +17,7 @@ interface User {
   email: string
   role: string
   isActive: boolean
+  hasMobilePin?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -53,6 +54,7 @@ export default function UsersPage() {
     username: '',
     email: '',
     password: '',
+    mobilePin: '',
     role: 'admin',
     isActive: true,
   })
@@ -83,6 +85,7 @@ export default function UsersPage() {
       username: '',
       email: '',
       password: '',
+      mobilePin: '',
       role: currentRole === 'transport_admin' ? 'transport' : 'admin',
       isActive: true,
     })
@@ -96,6 +99,7 @@ export default function UsersPage() {
       username: user.username,
       email: user.email,
       password: '', // Don't pre-fill password
+      mobilePin: '', // Never pre-filled; empty = keep current PIN
       role: user.role,
       isActive: user.isActive,
     })
@@ -148,6 +152,15 @@ export default function UsersPage() {
       if (!editingUser && !submitData.password) {
         toast.error('Password is required for new users')
         setFormError('Password is required for new users')
+        return
+      }
+
+      // Mobile PIN is optional: empty = don't set (create) / keep current (edit)
+      if (!submitData.mobilePin) {
+        delete submitData.mobilePin
+      } else if (!/^\d{6}$/.test(submitData.mobilePin)) {
+        toast.error('Mobile PIN must be exactly 6 digits')
+        setFormError('Mobile PIN must be exactly 6 digits')
         return
       }
 
@@ -324,6 +337,28 @@ export default function UsersPage() {
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     required={!editingUser}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Mobile app PIN (6 digits, must be unique){' '}
+                    {editingUser
+                      ? editingUser.hasMobilePin
+                        ? '(set - leave empty to keep, or enter a new one to reset)'
+                        : '(not set)'
+                      : '(optional)'}
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    pattern="\d{6}"
+                    value={formData.mobilePin}
+                    onChange={(e) => setFormData({ ...formData, mobilePin: e.target.value.replace(/\D/g, '') })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                    placeholder="e.g. 4827"
                   />
                 </div>
 

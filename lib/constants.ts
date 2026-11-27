@@ -12,6 +12,7 @@ export const GRACE_PERIOD_MS = 5 * 1000
 export const PUBLIC_PATHS = [
   ...loginRoutes.map((route) => route.route),
   '/api/auth/login',
+  '/api/auth/pin-login',
   '/api/auth/refresh',
   '/api/auth/validate',
   '/api/auth/forgot-password',

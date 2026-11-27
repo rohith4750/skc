@@ -17,7 +17,14 @@ export const isPhone = (value: unknown) => {
   return /^[0-9+\-() ]{8,15}$/.test(value)
 }
 
-export const isNonEmptyValue = (value: unknown): boolean =>
+/**
+ * Mobile login PIN: exactly 6 digits, as a string so leading zeros ("012345") survive.
+ * Fixed length because the PIN alone identifies the user (no username), so a short PIN would be guessable.
+ */
+export const isMobilePin = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{6}$/.test(value)
+
+export const isNonEmptyValue =(value: unknown): boolean =>
   isNonEmptyString(value) || (Array.isArray(value) && value.length > 0)
 
 export const validateRequiredFields = (data: Record<string, unknown>, fields: string[]) => {
