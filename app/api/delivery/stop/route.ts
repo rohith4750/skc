@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAuth } from '@/lib/require-auth'
 
 export async function POST(req: NextRequest) {
   try {
@@ -7,6 +8,12 @@ export async function POST(req: NextRequest) {
 
     if (!workforceId && !token) {
       return NextResponse.json({ error: 'Missing workforceId or token' }, { status: 400 })
+    }
+
+    // Admin-side stop (by workforceId) needs a login; the driver-side stop is authorised by the tracking token
+    if (!token) {
+      const auth = await requireAuth(req)
+      if (auth.response) return auth.response
     }
 
     if (token) {

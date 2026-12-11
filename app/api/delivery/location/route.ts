@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAuth } from '@/lib/require-auth'
 import { pusherServer } from '@/lib/pusher'
 
 export async function POST(req: NextRequest) {
@@ -58,7 +59,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // The POST above is token-authenticated (driver phones); reading everyone's location needs a login
+  const auth = await requireAuth(req)
+  if (auth.response) return auth.response
+
   try {
     // 1. Get all workforce members who have locations in the last 4 hours
     const fourHoursAgo = new Date(Date.now() - 4 * 60 * 60 * 1000)

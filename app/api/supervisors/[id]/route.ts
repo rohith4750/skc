@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma'
 import { isEmail, isPhone, validateRequiredFields } from '@/lib/validation'
 
@@ -6,6 +7,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const data = await request.json()
     const missingFields = validateRequiredFields(data, ['name', 'email', 'phone', 'cateringServiceName'])
@@ -41,6 +45,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     await prisma.supervisor.delete({
       where: { id: params.id }

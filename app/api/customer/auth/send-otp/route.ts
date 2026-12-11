@@ -1,3 +1,4 @@
+import { randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isNonEmptyString, isPhone } from '@/lib/validation'
@@ -87,9 +88,20 @@ export async function POST(req: NextRequest) {
 
   const now = new Date()
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000) // 10 minutes
-  const code = String(Math.floor(100000 + Math.random() * 900000))
+  const code = String(randomInt(100000, 1000000)) // cryptographically secure
 
   try {
+    // Throttle: at most 5 OTPs per phone per hour (stops OTP flooding / SMS pumping)
+    const recentOtps = await (prisma as any).customerOtp.count({
+      where: { phone: contact, createdAt: { gte: new Date(now.getTime() - 60 * 60 * 1000) } },
+    })
+    if (recentOtps >= 5) {
+      return NextResponse.json(
+        { error: 'Too many OTP requests. Please try again later.' },
+        { status: 429, headers: corsHeaders ?? undefined },
+      )
+    }
+
     // Create OTP entry. We intentionally do not expose whether a customer exists for this phone.
     await prisma.customerOtp.create({
       data: {
@@ -121,7 +133,7 @@ export async function POST(req: NextRequest) {
     // eslint-disable-next-line no-console
     console.error('Error creating customer OTP:', error)
     return NextResponse.json(
-      { error: 'Failed to send OTP', details: error?.message || String(error) },
+      { error: 'Failed to send OTP' },
       { status: 500, headers: corsHeaders ?? undefined },
     )
   }

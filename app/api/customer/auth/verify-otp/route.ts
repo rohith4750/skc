@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { randomUUID } from 'crypto'
+import { randomUUID, timingSafeEqual } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { isNonEmptyString, isPhone } from '@/lib/validation'
 
@@ -92,27 +92,30 @@ export async function POST(req: NextRequest) {
   const now = new Date()
 
   try {
-    // Find a matching, unexpired OTP
-    const existingOtp = await (prisma as any).customerOtp.findFirst({
-      where: {
-        phone: contact,
-        code: otp,
-        expiresAt: { gt: now },
-      },
+    // Only the latest unexpired, unused OTP for this phone can be tried, max 5 guesses each
+    const latestOtp = await (prisma as any).customerOtp.findFirst({
+      where: { phone: contact, verifiedAt: null, expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
     })
 
-    if (!existingOtp) {
-      // Increment attempts for the latest OTP on this phone (if any), but do not leak details to client
-      const latestForPhone = await (prisma as any).customerOtp.findFirst({
-        where: { phone: contact },
-        orderBy: { createdAt: 'desc' },
-      })
+    if (latestOtp && latestOtp.attempts >= 5) {
+      return NextResponse.json(
+        { error: 'Too many incorrect attempts. Please request a new OTP.' },
+        { status: 429, headers: corsHeaders ?? undefined },
+      )
+    }
 
-      if (latestForPhone) {
+    const codeMatches =
+      !!latestOtp &&
+      latestOtp.code.length === otp.length &&
+      timingSafeEqual(Buffer.from(latestOtp.code), Buffer.from(otp))
+    const existingOtp = codeMatches ? latestOtp : null
+
+    if (!existingOtp) {
+      if (latestOtp) {
         await (prisma as any).customerOtp.update({
-          where: { id: latestForPhone.id },
-          data: { attempts: latestForPhone.attempts + 1 },
+          where: { id: latestOtp.id },
+          data: { attempts: latestOtp.attempts + 1 },
         })
       }
 
@@ -202,7 +205,7 @@ export async function POST(req: NextRequest) {
     // eslint-disable-next-line no-console
     console.error('Error verifying customer OTP:', error)
     return NextResponse.json(
-      { error: 'Failed to verify OTP', details: error?.message || String(error) },
+      { error: 'Failed to verify OTP' },
       { status: 500, headers: corsHeaders ?? undefined },
     )
   }

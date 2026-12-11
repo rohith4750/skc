@@ -9,6 +9,17 @@ const REFRESH_COOKIE_NAME = 'refreshToken'
 const REFRESH_DAYS = 7
 const REFRESH_DAYS_REMEMBER = 30
 
+// Brute-force protection
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+const MAX_ATTEMPTS_PER_IP = 20
+const MAX_FAILURES_PER_USER = 10
+
+const tooManyAttempts = () =>
+  NextResponse.json(
+    { error: 'Too many login attempts. Please try again in 15 minutes.' },
+    { status: 429, headers: { 'Retry-After': String(LOGIN_WINDOW_MS / 1000) } }
+  )
+
 // Parse user agent to get device info
 function parseUserAgent(userAgent: string | null) {
   if (!userAgent) return { device: 'Unknown', browser: 'Unknown', os: 'Unknown' }
@@ -63,6 +74,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Per-IP throttle: record the attempt first so parallel guesses can't beat the limit.
+    // (Shares the pin_login_attempts table; the row is removed again on a successful login.)
+    const since = new Date(Date.now() - LOGIN_WINDOW_MS)
+    const attempt = await prisma.pinLoginAttempt.create({ data: { ipAddress } })
+    const releaseAttempt = () => prisma.pinLoginAttempt.delete({ where: { id: attempt.id } }).catch(() => {})
+    const ipAttempts = await prisma.pinLoginAttempt.count({ where: { ipAddress, createdAt: { gte: since } } })
+    if (ipAttempts > MAX_ATTEMPTS_PER_IP) {
+      await releaseAttempt()
+      return tooManyAttempts()
+    }
+
     // Find user by username or email
     const user = await prisma.user.findFirst({
       where: {
@@ -100,6 +122,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Per-account lock: too many recent failures for this user, regardless of IP
+    try {
+      const recentFailures = await (prisma as any).loginAuditLog.count({
+        where: { userId: user.id, success: false, loginTime: { gte: since } },
+      })
+      if (recentFailures >= MAX_FAILURES_PER_USER) {
+        await releaseAttempt()
+        return tooManyAttempts()
+      }
+    } catch (e) {
+      // Ignore if table doesn't exist yet
+    }
+
     // Verify password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash)
 
@@ -128,6 +163,9 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       )
     }
+
+    // Success: this attempt doesn't count against the IP limit
+    await releaseAttempt()
 
     // Log successful login
     try {

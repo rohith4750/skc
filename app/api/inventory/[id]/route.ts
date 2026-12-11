@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma'
 import { isNonEmptyString, isNonNegativeNumber } from '@/lib/validation'
 
@@ -6,6 +7,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const inventory = await (prisma as any).inventory.findUnique({
       where: { id: params.id },
@@ -32,6 +36,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const data = await request.json()
 
@@ -114,6 +121,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     await (prisma as any).inventory.delete({
       where: { id: params.id },

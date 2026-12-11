@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireRole } from '@/lib/require-auth'
 import { prisma } from "@/lib/prisma";
 import { generateId } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
+  const auth = await requireRole(request, ['super_admin', 'admin'])
+  if (auth.response) return auth.response
+
   try {
     const bills = await prisma.bill.findMany();
     let updatedBillsCount = 0;

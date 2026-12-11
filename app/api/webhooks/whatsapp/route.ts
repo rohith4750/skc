@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createHmac, timingSafeEqual } from 'crypto';
 
 /**
  * Meta WhatsApp Cloud API Webhook Endpoint
@@ -15,10 +16,10 @@ export async function GET(request: Request) {
   const token = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
 
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'skc_whatsapp_verify_2026';
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
   // Check if mode and token are sent and match WHATSAPP_VERIFY_TOKEN
-  if (mode === 'subscribe' && token === verifyToken) {
+  if (verifyToken && mode === 'subscribe' && token === verifyToken) {
     console.log('✅ WhatsApp Webhook verified successfully with Meta!');
     // Respond with challenge token as plain text as required by Meta
     return new Response(challenge, {
@@ -39,7 +40,24 @@ export async function GET(request: Request) {
 // POST endpoint for incoming Meta Webhook Notifications (message status / responses)
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    // Meta signs every webhook call: X-Hub-Signature-256 = "sha256=" + HMAC_SHA256(rawBody, APP_SECRET).
+    // Set WHATSAPP_APP_SECRET (Meta app dashboard -> Settings -> Basic -> App secret) to enforce it.
+    const rawBody = await request.text();
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+    if (appSecret) {
+      const signature = request.headers.get('x-hub-signature-256') || '';
+      const expected = 'sha256=' + createHmac('sha256', appSecret).update(rawBody).digest('hex');
+      const valid =
+        signature.length === expected.length &&
+        timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+      if (!valid) {
+        console.warn('❌ WhatsApp webhook rejected: invalid signature');
+        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+      }
+    } else {
+      console.warn('⚠️ WHATSAPP_APP_SECRET not set - webhook signatures are NOT being verified');
+    }
+    const body = JSON.parse(rawBody);
 
     // Log incoming webhook data (delivery status updates / customer messages)
     if (body.object === 'whatsapp_business_account') {
@@ -64,6 +82,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'ok' }, { status: 200 });
   } catch (error: any) {
     console.error('Error processing WhatsApp webhook event:', error);
-    return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
+    return NextResponse.json({ status: 'error' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { getOrderDate } from '@/lib/utils';
+import { requireAuth } from '@/lib/require-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
@@ -31,6 +32,9 @@ const getMonthDiff = (start: Date, end: Date) => {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const searchParams = request.nextUrl.searchParams
     const monthsParam = parseInt(searchParams.get('months') || '12', 10)

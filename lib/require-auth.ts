@@ -67,3 +67,22 @@ export async function requireAuth(
     }
   }
 }
+
+/**
+ * Like requireAuth, but also requires one of the given roles (e.g. ['super_admin', 'admin']).
+ * Use for admin-only / maintenance endpoints.
+ */
+export async function requireRole(
+  request: NextRequest,
+  roles: string[]
+): Promise<{ payload: AccessPayload; response: null } | { payload: null; response: NextResponse }> {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth
+  if (!roles.includes(auth.payload.role)) {
+    return {
+      payload: null,
+      response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
+    }
+  }
+  return auth
+}

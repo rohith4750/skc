@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { checkTomorrowOrders } from '@/lib/email-alerts'
 
@@ -12,16 +13,18 @@ import { checkTomorrowOrders } from '@/lib/email-alerts'
  */
 export async function GET(request: NextRequest) {
   try {
-    // Optional: Add extra security for manual calls
-    // Vercel Cron Jobs automatically authenticate, but this protects against manual unauthorized calls
-    const authHeader = request.headers.get('authorization')
+    // Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically when CRON_SECRET is set.
+    // The User-Agent header is NOT proof of anything (anyone can spoof it), so it is not accepted.
+    const authHeader = request.headers.get('authorization') || ''
     const cronSecret = process.env.CRON_SECRET
-    
-    // Allow requests from Vercel Cron (no auth header) OR valid manual requests with Bearer token
-    const isVercelCron = request.headers.get('user-agent')?.includes('vercel-cron')
-    const isAuthorizedManual = cronSecret && authHeader === `Bearer ${cronSecret}`
-    
-    if (!isVercelCron && !isAuthorizedManual) {
+
+    const expected = cronSecret ? `Bearer ${cronSecret}` : ''
+    const isAuthorized =
+      !!cronSecret &&
+      authHeader.length === expected.length &&
+      timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected))
+
+    if (!isAuthorized) {
       console.warn('[Cron] Unauthorized access attempt')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -38,7 +41,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('[Cron] Error checking tomorrow orders:', error)
     return NextResponse.json(
-      { error: 'Failed to check tomorrow orders', details: error.message },
+      { error: 'Failed to check tomorrow orders' },
       { status: 500 }
     )
   }

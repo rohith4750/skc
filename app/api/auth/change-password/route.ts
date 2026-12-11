@@ -2,15 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { isNonEmptyString } from '@/lib/validation'
+import { requireAuth } from '@/lib/require-auth'
 
 // Change password for current user
 export async function POST(request: NextRequest) {
-  try {
-    const { username, currentPassword, newPassword } = await request.json()
+  // Must be logged in, and can only change the password of the account that is logged in
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+  const username = auth.payload.username
 
-    if (!isNonEmptyString(username) || !isNonEmptyString(currentPassword) || !isNonEmptyString(newPassword)) {
+  try {
+    const { currentPassword, newPassword } = await request.json()
+
+    if (!isNonEmptyString(currentPassword) || !isNonEmptyString(newPassword)) {
       return NextResponse.json(
-        { error: 'Username, current password, and new password are required' },
+        { error: 'Current password and new password are required' },
         { status: 400 }
       )
     }
