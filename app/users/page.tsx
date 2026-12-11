@@ -376,6 +376,7 @@ export default function UsersPage() {
                       { value: 'admin', label: 'Admin' },
                       { value: 'transport_admin', label: 'Transport Admin' },
                       { value: 'transport', label: 'Transport (Driver)' },
+                      { value: 'supervisor', label: 'Supervisor (orders & customers only, no money)' },
                       { value: 'super_admin', label: 'Super Admin' },
                     ]}
                     className="w-full"

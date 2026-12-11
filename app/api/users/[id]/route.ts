@@ -90,7 +90,7 @@ export async function PUT(
 
     // Validate role if provided
     if (data.role) {
-      const validRoles = ['admin', 'super_admin', 'transport_admin', 'transport']
+      const validRoles = ['admin', 'super_admin', 'transport_admin', 'transport', 'supervisor']
       if (!validRoles.includes(data.role)) {
         return NextResponse.json(
           { error: `Invalid role. Must be one of: ${validRoles.join(', ')}` },

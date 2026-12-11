@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAccessToken, AccessPayload } from '@/lib/jwt'
+import { isSupervisor, supervisorMayAccess } from '@/lib/supervisor-access'
 
 /**
  * Get access token from httpOnly cookie
@@ -48,6 +49,13 @@ export async function requireAuth(
   
   try {
     const payload = await verifyAccessToken(token)
+    // Supervisors may only read orders, customers and the menu
+    if (isSupervisor(payload.role) && !supervisorMayAccess(request.method, request.nextUrl.pathname)) {
+      return {
+        payload: null,
+        response: NextResponse.json({ error: 'Not available for supervisors' }, { status: 403 }),
+      }
+    }
     return { payload, response: null }
   } catch (error: any) {
     return {

@@ -5,11 +5,16 @@ import { publishNotification } from "@/lib/notifications";
 import { transformDecimal } from "@/lib/decimal-utils";
 import { sendPaymentReceivedAlert } from "@/lib/email-alerts";
 import { formatCurrency, generateId, sanitizeMealLabel } from "@/lib/utils";
+import { requireAuth } from "@/lib/require-auth";
+import { isSupervisor, redactFinancials } from "@/lib/supervisor-access";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const auth = await requireAuth(request);
+  if (auth.response) return auth.response;
+
   try {
     const order = await prisma.order.findUnique({
       where: { id: params.id },
@@ -28,7 +33,8 @@ export async function GET(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    return NextResponse.json(transformDecimal(order));
+    const result = transformDecimal(order);
+    return NextResponse.json(isSupervisor(auth.payload.role) ? redactFinancials(result) : result);
   } catch {
     return NextResponse.json(
       { error: "Failed to fetch order" },
@@ -41,6 +47,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const auth = await requireAuth(request);
+  if (auth.response) return auth.response;
+
   try {
     const data = await request.json();
 
@@ -726,6 +735,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const auth = await requireAuth(request);
+  if (auth.response) return auth.response;
+
   try {
     const orderId = params.id;
 

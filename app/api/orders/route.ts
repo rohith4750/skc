@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isNonNegativeNumber, isNonEmptyString } from "@/lib/validation";
 import { publishNotification } from "@/lib/notifications";
 import { requireAuth } from "@/lib/require-auth";
+import { isSupervisor, redactFinancials } from "@/lib/supervisor-access";
 import { transformDecimal } from "@/lib/decimal-utils";
 import {
   sendOrderCreatedAlert,
@@ -42,7 +43,8 @@ export async function GET(request: NextRequest) {
       if (order) orders.push(order);
     }
 
-    return NextResponse.json(transformDecimal(orders));
+    const result = transformDecimal(orders);
+    return NextResponse.json(isSupervisor(auth.payload.role) ? redactFinancials(result) : result);
   } catch (error) {
     console.error("Error fetching orders:", error);
     return NextResponse.json(
