@@ -353,7 +353,7 @@ export default function FinancialTrackingPage() {
   if (!order) return null
 
   return (
-    <div className="p-4 md:p-8 bg-[#f8fafc] min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full">
         <div className="mb-8 flex items-center justify-between">
           <div className="flex-1">

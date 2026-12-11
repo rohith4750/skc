@@ -188,7 +188,7 @@ export default function AuditLogsPage() {
 
   return (
     <RoleGuard requiredRole="super_admin">
-      <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+      <div className="p-4 sm:p-6 lg:p-8 min-h-full">
         {/* Header */}
         <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>

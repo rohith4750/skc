@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireRole } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
+  const auth = await requireRole(request, ['super_admin', 'admin'])
+  if (auth.response) return auth.response
+
   try {
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get('userId')

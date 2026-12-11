@@ -109,7 +109,7 @@ function CreateWorkforceContent() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full">
         {/* Header */}
         <div className="mb-6">
@@ -199,7 +199,7 @@ function CreateWorkforceContent() {
 export default function CreateWorkforcePage() {
   return (
     <Suspense fallback={
-      <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+      <div className="p-4 sm:p-6 lg:p-8 min-h-full flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
           <p className="text-gray-500 font-medium">Loading...</p>

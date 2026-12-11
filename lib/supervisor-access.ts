@@ -14,9 +14,13 @@ const SUPERVISOR_READ_ONLY_PATHS: RegExp[] = [
   /^\/api\/menu\/?$/,
 ]
 
+// Own-account endpoints (profile + change own password); they only ever act on the logged-in user
+const SUPERVISOR_SELF_PATHS: RegExp[] = [/^\/api\/auth\/me\/?$/, /^\/api\/auth\/change-password\/?$/]
+
 export const isSupervisor = (role?: string | null) => (role || '').toLowerCase() === 'supervisor'
 
 export function supervisorMayAccess(method: string, pathname: string): boolean {
+  if (SUPERVISOR_SELF_PATHS.some((re) => re.test(pathname))) return true
   if (method.toUpperCase() !== 'GET') return false
   return SUPERVISOR_READ_ONLY_PATHS.some((re) => re.test(pathname))
 }

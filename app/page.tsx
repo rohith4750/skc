@@ -53,7 +53,7 @@ export default function Dashboard() {
   // Landing page for admin users (simplified)
   if (userRole === "admin" && !isSuperAdminUser) {
     return (
-      <div className="p-6 pt-20 min-h-screen bg-gray-50 animate-fade-in">
+      <div className="p-4 sm:p-6 lg:p-8 min-h-full animate-fade-in">
         <div className="mb-10 text-center sm:text-left">
           <h1 className="text-4xl font-black text-gray-900 tracking-tight">
             Welcome Back
@@ -93,7 +93,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 pt-20 lg:pt-8 bg-gray-50/50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       {/* Header & Filters */}
       <div className="mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6 relative z-40">
         <div className="animate-fade-in">

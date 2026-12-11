@@ -257,7 +257,7 @@ export default function StoreCalculatorPage() {
 
     if (loading) {
         return (
-            <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+            <div className="p-4 sm:p-6 lg:p-8 min-h-full flex items-center justify-center">
                 <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
                     <p className="text-gray-500 font-medium">Loading store expenses...</p>
@@ -267,7 +267,7 @@ export default function StoreCalculatorPage() {
     }
 
     return (
-        <div className="p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8 bg-gray-50 min-h-screen">
+        <div className="p-4 sm:p-6 lg:p-8 min-h-full">
             {/* Header */}
             <div className="mb-4 sm:mb-6">
                 <Link

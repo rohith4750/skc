@@ -1,7 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
+import { requireRole } from '@/lib/require-auth'
 import { sendMetaWhatsAppMessage, formatWhatsAppPhone } from '@/lib/whatsapp';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  const auth = await requireRole(request, ['super_admin', 'admin'])
+  if (auth.response) return auth.response
+
   const { searchParams } = new URL(request.url);
   const phone = searchParams.get('phone') || '917396531079';
   const token = searchParams.get('token') || undefined;

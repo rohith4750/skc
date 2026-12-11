@@ -42,7 +42,7 @@ export default function WhatsAppTestPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 flex items-center justify-center">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full flex items-center justify-center">
       <div className="w-full max-w-xl bg-white rounded-[5px] border border-slate-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
           <div className="w-12 h-12 rounded-[5px] bg-emerald-600 text-white flex items-center justify-center text-2xl shadow-xs">

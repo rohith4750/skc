@@ -151,7 +151,7 @@ function ResetPasswordContent() {
           {/* Header & Logo inside the card */}
           <div className="mb-6 text-center flex flex-col items-center">
             <Image 
-              src="/images/logo-dark.png" 
+              src="/images/logo-mark.png" 
               alt="SKC Caterers Logo" 
               width={90} 
               height={90}

@@ -24,7 +24,7 @@ interface StockItem {
 export default function StockTransactionPage() {
   return (
     <Suspense fallback={
-      <div className="p-6 flex items-center justify-center min-h-screen">
+      <div className="p-4 sm:p-6 lg:p-8 flex items-center justify-center min-h-full">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-500" />
       </div>
     }>
@@ -144,7 +144,7 @@ function StockTransactionContent() {
 
   if (!stockItem) {
     return (
-      <div className="p-6 flex items-center justify-center min-h-screen">
+      <div className="p-4 sm:p-6 lg:p-8 flex items-center justify-center min-h-full">
         <div className="text-center">
           <p className="text-gray-600">Stock item not found</p>
           <Link href="/stock" className="text-primary-600 hover:text-primary-700 mt-4 inline-block">
@@ -156,7 +156,7 @@ function StockTransactionContent() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full">
         {/* Header */}
         <div className="mb-6">

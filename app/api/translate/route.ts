@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from '@/lib/require-auth'
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   const { searchParams } = new URL(request.url);
   const text = searchParams.get("text");
   const to = searchParams.get("to") || "te"; // Default to Telugu (te)

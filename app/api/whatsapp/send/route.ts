@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma';
 import { sendMetaWhatsAppMessage, buildOrderWhatsAppMessage, formatWhatsAppPhone } from '@/lib/whatsapp';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const body = await request.json();
     const { phone, message, orderId, order: bodyOrder } = body;

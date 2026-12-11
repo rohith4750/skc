@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAuth } from '@/lib/require-auth'
 
 // Get current user by username (from localStorage)
 export async function POST(request: NextRequest) {
-  try {
-    const { username } = await request.json()
+  // Only returns the logged-in user's own record
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+  const username = auth.payload.username
 
-    if (!username) {
-      return NextResponse.json(
-        { error: 'Username is required' },
-        { status: 400 }
-      )
-    }
+  try {
 
     const user = await prisma.user.findUnique({
       where: { username },

@@ -705,7 +705,7 @@ export default function OrderHistoryPage() {
   }
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 md:gap-0 mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Past Events</h1>
         <div className="flex flex-wrap items-center gap-2 md:gap-3">

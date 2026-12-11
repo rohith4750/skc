@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req)
+  if (auth.response) return auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const workforceId = searchParams.get('workforceId')

@@ -1,4 +1,5 @@
 import { generateId } from "@/lib/utils";
+import { requireAuth } from '@/lib/require-auth'
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isNonNegativeNumber, validateEnum } from "@/lib/validation";
@@ -7,6 +8,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const { id } = await params;
     const bill = await prisma.bill.findUnique({
@@ -36,6 +40,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   const { id } = await params;
   try {
     const data = await request.json();
@@ -178,6 +185,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const { id } = await params;
 

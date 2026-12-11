@@ -16,6 +16,7 @@ import { getRequest } from '@/lib/api/api'
 import { apiUrl } from '@/lib/api/apiUrl'
 import { Storage } from '@/lib/storage-api'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { useLayoutStore } from '@/lib/stores/useLayoutStore'
 
 const STANDARD_STALL_CATEGORIES = [
     'Fruit Stall',
@@ -249,6 +250,7 @@ interface OrderFormProps {
 
 export default function OrderForm({ orderId, isEditMode = false, initialOrderType = 'EVENT' }: OrderFormProps) {
     const router = useRouter()
+    const sidebarCollapsed = useLayoutStore((s) => s.collapsed)
     const searchParams = useSearchParams()
     const initialStatus = searchParams.get('status') || 'pending'
     const [customers, setCustomers] = useState<Customer[]>([])
@@ -2549,7 +2551,7 @@ export default function OrderForm({ orderId, isEditMode = false, initialOrderTyp
                 </div>
             </div>
 
-            <div className="fixed bottom-0 left-0 lg:left-64 xl:left-72 right-0 p-4 bg-white border-t border-gray-200 shadow-2xl z-40 flex justify-between items-center sm:px-20 transition-all duration-300">
+            <div className={`fixed bottom-0 left-0 ${sidebarCollapsed ? 'lg:left-[4.75rem]' : 'lg:left-64 xl:left-72'} right-0 p-4 bg-white border-t border-gray-200 shadow-2xl z-40 flex justify-between items-center sm:px-20 transition-all duration-300`}>
                 <button
                     type="button"
                     onClick={() => router.back()}

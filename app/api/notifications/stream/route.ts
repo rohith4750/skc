@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/require-auth'
 import { getNotificationHistory, subscribeNotifications, type NotificationEvent } from '@/lib/notifications'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | null = null
   let isClosed = false

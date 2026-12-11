@@ -81,7 +81,7 @@ export default function EmailSettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="p-4 sm:p-6 lg:p-8 min-h-full flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600"></div>
       </div>
     );
@@ -90,7 +90,7 @@ export default function EmailSettingsPage() {
   const isConfigured = config?.hasResend || config?.hasSMTP;
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">

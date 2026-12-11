@@ -5,7 +5,7 @@ import { FaChevronLeft } from 'react-icons/fa'
 
 export default function CreateMenuItemPage() {
     return (
-        <div className="p-4 sm:p-6 lg:p-8 pt-16 lg:pt-8 min-h-screen bg-slate-50/50">
+        <div className="p-4 sm:p-6 lg:p-8 min-h-full">
             <div className="w-full">
                 <div className="mb-6">
                     <Link

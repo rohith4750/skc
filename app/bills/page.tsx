@@ -639,7 +639,7 @@ export default function BillsPage() {
 
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-4 md:p-8">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       {/* Header & Stats */}
       <div className="w-full space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from '@/lib/prisma'
 import { isNonEmptyString, isPositiveNumber, isNonNegativeNumber, validateEnum } from '@/lib/validation'
 import { publishNotification } from '@/lib/notifications'
@@ -8,6 +9,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const transactions = await (prisma as any).stockTransaction.findMany({
       where: { stockId: params.id },
@@ -28,6 +32,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const data = await request.json()
 

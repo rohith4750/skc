@@ -14,7 +14,6 @@ export async function GET(
         items: {
           include: { menuItem: true },
         },
-        bill: true,
       },
     });
 
@@ -22,10 +21,16 @@ export async function GET(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    return NextResponse.json(transformDecimal(order));
+    // Public share link: only return what the customer-facing page needs
+    const { bill, internalNote, ...publicOrder } = order as any;
+    const customer = order.customer
+      ? { name: order.customer.name, phone: order.customer.phone, email: order.customer.email }
+      : null;
+
+    return NextResponse.json(transformDecimal({ ...publicOrder, customer }));
   } catch (error: any) {
     return NextResponse.json(
-      { error: "Failed to fetch order", details: error.message },
+      { error: "Failed to fetch order" },
       { status: 500 },
     );
   }

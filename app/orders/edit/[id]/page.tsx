@@ -15,7 +15,7 @@ export default function EditOrderPage() {
     }
 
     return (
-        <div className="p-4 md:p-8 w-full">
+        <div className="p-4 sm:p-6 lg:p-8 w-full">
             <div className="mb-8">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-black text-gray-800">Edit Order</h1>

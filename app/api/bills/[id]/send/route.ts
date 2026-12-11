@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from '@/lib/require-auth'
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { sendEmail } from "@/lib/email-server";
@@ -8,6 +9,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const auth = await requireAuth(request)
+  if (auth.response) return auth.response
+
   try {
     const data = await request.json().catch(() => ({}));
     const bill = await prisma.bill.findUnique({

@@ -56,7 +56,12 @@ function LoginPageContent() {
   const [isLoading, setIsLoading] = useState(false)
   const [formError, setFormError] = useState('')
 
-  const redirectPath = searchParams?.get('redirect') || '/'
+  // Only allow in-app paths (blocks open redirects like ?redirect=https://evil.site or //evil.site)
+  const rawRedirect = searchParams?.get('redirect') || '/'
+  const redirectPath =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/\\') && !rawRedirect.startsWith('/login')
+      ? rawRedirect
+      : '/'
 
   useEffect(() => {
     // Prefetch destination pages to make post-login navigation instant (0ms delay)
@@ -112,8 +117,7 @@ function LoginPageContent() {
         loginData.rememberMe
       )
       toast.success('Login successful!')
-      const redirectPath = searchParams?.get('redirect') || '/'
-      router.push(redirectPath)
+      router.replace(redirectPath)
     } catch (error: any) {
       const message = error.message || 'Login failed. Please check your credentials.'
       toast.error(message)
@@ -128,7 +132,7 @@ function LoginPageContent() {
       <div className="lg:hidden bg-gradient-to-r from-red-800 via-red-900 to-amber-900 text-white py-6 px-4">
         <div className="flex flex-col items-center">
           <Image 
-            src="/images/logo-dark.png" 
+            src="/images/logo-mark.png" 
             alt="SKC Logo" 
             width={120} 
             height={120}
@@ -149,7 +153,7 @@ function LoginPageContent() {
               <div className="mb-6 text-center sm:text-left flex flex-col items-center sm:items-start">
                 <div className="flex flex-col sm:flex-row items-center sm:items-center gap-3 mb-4">
                   <Image 
-                    src="/images/logo-dark.png" 
+                    src="/images/logo-mark.png" 
                     alt="SKC Caterers Logo" 
                     width={90} 
                     height={90}
@@ -280,7 +284,7 @@ function LoginPageContent() {
             {/* Logo */}
             <div className="mb-3 lg:mb-2 xl:mb-2.5">
               <Image 
-                src="/images/logo-dark.png" 
+                src="/images/logo-mark.png" 
                 alt="SKC Logo" 
                 width={160} 
                 height={160}
