@@ -191,7 +191,7 @@ export default function OrderSummaryPage() {
   }
 
   return (
-    <div className="p-4 md:p-8 bg-[#f8fafc] min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full">
         <div className="mb-8 flex items-center justify-end gap-3">
           <button

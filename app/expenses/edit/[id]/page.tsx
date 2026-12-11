@@ -9,7 +9,7 @@ export default function EditExpensePage() {
     const expenseId = params.id as string
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+        <div className="p-4 sm:p-6 lg:p-8 min-h-full">
             <div className="w-full">
                 <div className="mb-6">
                     <h1 className="text-3xl font-bold text-gray-900">Edit Expense</h1>

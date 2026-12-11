@@ -662,7 +662,7 @@ export default function ExpensesPage() {
   ].filter(Boolean).length
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 bg-slate-50/50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       {/* Header */}
       <div className="w-full mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>

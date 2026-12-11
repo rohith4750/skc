@@ -2,20 +2,17 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import {
-  FaChevronLeft,
-  FaChevronRight,
-} from 'react-icons/fa'
+import { FaAngleDoubleLeft, FaTimes } from 'react-icons/fa'
 import type { UserRole } from '@/lib/auth-storage'
 import { getPermissions, getUserRole } from '@/lib/auth'
 import { getSidebarSections, matchesRoute } from '@/constants/menu'
 import { MENU_ICON_MAP } from '@/constants/menu-icons'
+import { useLayoutStore } from '@/lib/stores/useLayoutStore'
 
 export default function Sidebar() {
   const pathname = usePathname()
-  const [isOpen, setIsOpen] = useState(false)
+  const { mobileOpen, setMobileOpen, collapsed, toggleCollapsed } = useLayoutStore()
   const [userRole, setUserRole] = useState<UserRole | null>(null)
   const [permissions, setPermissions] = useState<string[]>([])
 
@@ -29,119 +26,133 @@ export default function Sidebar() {
     [userRole, permissions]
   )
 
-  // Close sidebar when route changes on mobile
+  // Close the off-canvas menu whenever the route changes
   useEffect(() => {
-    setIsOpen(false)
-  }, [pathname])
+    setMobileOpen(false)
+  }, [pathname, setMobileOpen])
 
-  // Prevent body scroll when mobile menu is open
+  // Lock page scroll + allow Esc to close while the mobile menu is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
-    }
+    if (!mobileOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMobileOpen(false)
+    window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = 'unset'
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
     }
-  }, [isOpen])
+  }, [mobileOpen, setMobileOpen])
+
+  // The rail is a desktop-only mode; the mobile drawer always shows labels
+  const rail = collapsed
+  let itemIndex = 0
 
   return (
     <>
-      {/* Mobile Menu Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="lg:hidden fixed top-4 left-0 z-[100002] bg-slate-900/90 backdrop-blur-md text-white p-3 rounded-r-2xl shadow-[0_4px_20px_rgba(0,0,0,0.3)] border border-slate-700/50 border-l-0 hover:bg-slate-800 active:scale-95 transition-all duration-300 touch-manipulation"
-        aria-label="Toggle menu"
-      >
-        {isOpen ? (
-          <FaChevronLeft className="w-5 h-5 transition-transform" />
-        ) : (
-          <FaChevronRight className="w-5 h-5 transition-transform" />
-        )}
-      </button>
-
-      {/* Overlay for mobile */}
-      {isOpen && (
-        <div
-          className="lg:hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[100000]"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
+      {/* Mobile backdrop */}
       <div
-        className={`
-          fixed lg:static inset-y-0 left-0 z-[100001] lg:z-40
-          w-56 lg:w-64 xl:w-72 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100 shadow-[4px_0_24px_rgba(0,0,0,0.4)] border-r border-slate-800/50
-          transform transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]
-          ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-          flex flex-col h-screen
-        `}
+        className={`lg:hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${
+          mobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        className={`sidebar-surface fixed lg:relative inset-y-0 left-0 z-[61] lg:z-30 flex flex-col h-[100dvh] lg:h-full flex-shrink-0
+          w-72 ${rail ? 'lg:w-[4.75rem]' : 'lg:w-64 xl:w-72'}
+          transition-[transform,width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}`}
+        aria-label="Main navigation"
       >
-        {/* Brand Section - Fixed at top */}
-        <div className="w-full border-b border-slate-800/60 flex-shrink-0 bg-transparent flex flex-col items-center justify-center py-4 px-4 relative overflow-hidden">
-          {/* Subtle glow effect behind logo */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 bg-amber-500/10 blur-2xl rounded-full pointer-events-none"></div>
-          <Link href="/" className="flex flex-col items-center relative z-10 group">
-            <div className="relative transform transition-transform duration-300 group-hover:scale-105">
-              <Image
-                src="/images/logo-dark.png"
-                alt="SKC Logo"
-                width={150}
-                height={150}
-                unoptimized
-                className="drop-shadow-[0_0_15px_rgba(245,158,11,0.3)] w-32 h-32 lg:w-36 lg:h-36"
-                priority
+        {/* ── Brand ─────────────────────────────── */}
+        <div className={`relative flex items-center h-16 flex-shrink-0 border-b border-white/[0.06] ${rail ? 'lg:justify-center px-4 lg:px-0' : 'px-4'}`}>
+          <Link href="/" className="flex items-center gap-3 min-w-0 group" title="SKC Caterers – Dashboard">
+            <span className="brand-mark relative flex-shrink-0 w-11 h-11 rounded-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo-mark.webp"
+                alt="SKC Caterers"
+                width={44}
+                height={44}
+                decoding="async"
+                className="relative z-10 w-11 h-11 rounded-full object-contain"
               />
-            </div>
-            <div className="text-[7.5px] whitespace-nowrap text-amber-400/90 mt-2 font-semibold tracking-widest uppercase opacity-80 group-hover:opacity-100 transition-opacity">
-              Proprietor: Telidevara Rajendraprasad
-            </div>
+            </span>
+            <span className={`min-w-0 leading-tight transition-opacity duration-300 ${rail ? 'lg:hidden' : ''}`}>
+              <span className="block text-[15px] font-semibold text-white tracking-tight truncate">SKC Caterers</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-amber-300/70 truncate">Pure Veg · Est. 1989</span>
+            </span>
           </Link>
+
+          {/* Close (mobile) */}
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden ml-auto p-2 -mr-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+            aria-label="Close menu"
+          >
+            <FaTimes className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Navigation Menu - Scrollable */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 min-h-0 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent dark-scrollbar">
-          <div className="space-y-0.5 px-2">
-            {sidebarSections.map((section, index) => (
-              <div key={section.key}>
-                {/* Section Header */}
-                <div className="px-4 py-2 mt-2 mb-1">
-                  <span className="text-[10px] lg:text-xs font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center">
-                    <span className="h-px w-3 bg-slate-700 mr-2 rounded-full"></span>
-                    {section.title}
-                  </span>
-                </div>
-                {/* Section Items */}
+        {/* ── Navigation ────────────────────────── */}
+        <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 py-3 dark-scrollbar">
+          {sidebarSections.map((section, sIdx) => (
+            <div key={section.key} className={sIdx === 0 ? '' : 'mt-4'}>
+              {rail ? (
+                sIdx > 0 && <div className="hidden lg:block mx-3 mb-3 h-px bg-white/[0.06]" />
+              ) : null}
+              <div className={`px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 ${rail ? 'lg:hidden' : ''}`}>
+                {section.title}
+              </div>
+
+              <ul className="space-y-0.5">
                 {section.items.map((item) => {
                   const Icon = MENU_ICON_MAP[item.icon!]
                   const isActive = matchesRoute(pathname, item.route)
+                  const delay = Math.min(itemIndex++ * 22, 440)
 
                   return (
-                    <Link
-                      key={item.route}
-                      href={item.route}
-                      className={`group flex items-center px-4 py-2.5 mx-2 mb-1 rounded-xl transition-all duration-300 ${isActive
-                        ? 'bg-gradient-to-r from-amber-500/20 to-amber-500/5 text-amber-400 shadow-[inset_4px_0_0_rgba(245,158,11,1)] ring-1 ring-amber-500/20 font-semibold'
-                        : 'text-slate-300 hover:bg-slate-800/50 hover:text-white hover:shadow-md'
-                        }`}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      <Icon className={`w-4 h-4 mr-3 lg:w-5 lg:h-5 flex-shrink-0 transition-transform duration-300 ${isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]' : 'group-hover:scale-110 group-hover:text-amber-400/80'}`} />
-                      <span className="font-medium text-sm tracking-wide">{item.name}</span>
-                    </Link>
+                    <li key={item.route} className="nav-item-enter" style={{ animationDelay: `${delay}ms` }}>
+                      <Link
+                        href={item.route}
+                        title={rail ? item.name : undefined}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`nav-link group relative flex items-center gap-3 h-9 rounded-lg text-[13px] transition-colors duration-200
+                          ${rail ? 'px-3 lg:justify-center lg:px-0' : 'px-3'}
+                          ${isActive ? 'nav-link-active text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'}`}
+                      >
+                        <Icon
+                          className={`w-4 h-4 flex-shrink-0 transition-all duration-300 ${
+                            isActive ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)]' : 'group-hover:text-amber-300/90'
+                          }`}
+                        />
+                        <span className={`truncate ${isActive ? 'font-medium' : ''} ${rail ? 'lg:hidden' : ''}`}>{item.name}</span>
+                      </Link>
+                    </li>
                   )
                 })}
-                {/* Section Separator */}
-                {index < sidebarSections.length - 1 && (
-                  <div className="mx-6 my-3 border-t border-slate-800/50"></div>
-                )}
-              </div>
-            ))}
-          </div>
-        </nav >
-      </div >
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        {/* ── Collapse toggle (desktop) ─────────── */}
+        <div className="hidden lg:flex flex-shrink-0 border-t border-white/[0.06] p-3">
+          <button
+            onClick={toggleCollapsed}
+            className={`flex items-center gap-3 h-9 w-full rounded-lg text-[12px] text-slate-500 hover:text-slate-200 hover:bg-white/[0.04] transition-colors ${
+              rail ? 'justify-center' : 'px-3'
+            }`}
+            aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <FaAngleDoubleLeft className={`w-3.5 h-3.5 transition-transform duration-500 ${rail ? 'rotate-180' : ''}`} />
+            {!rail && <span>Collapse</span>}
+          </button>
+        </div>
+      </aside>
     </>
   )
 }

@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 export default function CreateExpensePage() {
   return (
-    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full">
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-gray-900">Create New Expense</h1>

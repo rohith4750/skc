@@ -303,7 +303,7 @@ export default function QuotationsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 bg-slate-50/50 min-h-screen pt-16 lg:pt-8">
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="w-full mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">

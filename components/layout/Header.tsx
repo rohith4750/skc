@@ -2,102 +2,120 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { FaUserCircle, FaSignOutAlt, FaChevronLeft } from 'react-icons/fa'
+import { FaSignOutAlt, FaChevronLeft, FaBars } from 'react-icons/fa'
 import { clearAuth, getUserRole } from '@/lib/auth'
+import { getStoredUser } from '@/lib/auth-storage'
 import NotificationCenter from '@/components/notifications/NotificationCenter'
-import { getRouteTitle } from '@/constants/menu'
+import { getRouteConfig, getRouteTitle, MENU_SECTION_TITLES } from '@/constants/menu'
+import { useLayoutStore } from '@/lib/stores/useLayoutStore'
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Super Admin',
+  admin: 'Admin',
+  transport_admin: 'Transport Admin',
+  transport: 'Transport',
+  chef: 'Chef',
+  supervisor: 'Supervisor',
+}
 
 export default function Header() {
   const pathname = usePathname()
   const router = useRouter()
+  const toggleMobile = useLayoutStore((s) => s.toggleMobile)
   const [userRole, setUserRole] = useState<string | null>(null)
-  const [currentTime, setCurrentTime] = useState(new Date())
+  const [username, setUsername] = useState<string>('')
+  const [now, setNow] = useState<Date | null>(null)
 
   useEffect(() => {
     setUserRole(getUserRole())
-
-    // Update time every minute
-    const timer = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 60000)
-
+    setUsername(getStoredUser()?.username || '')
+    setNow(new Date())
+    const timer = setInterval(() => setNow(new Date()), 30000)
     return () => clearInterval(timer)
   }, [])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Clear the httpOnly cookies on the server too, not just local state
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
     clearAuth()
     router.push('/login')
   }
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    })
-  }
-
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    })
-  }
+  const route = getRouteConfig(pathname)
+  const sectionTitle = route?.section ? MENU_SECTION_TITLES[route.section] : null
+  const initials = (username || ROLE_LABELS[userRole || ''] || 'U').slice(0, 2).toUpperCase()
 
   return (
-    <header className="fixed top-0 left-0 right-0 lg:left-64 xl:left-72 h-14 bg-white border-b border-gray-200 lg:border-l lg:border-gray-200 z-[100000] shadow-xs">
-      <div className="h-full flex items-center justify-between px-4 lg:pl-6 lg:pr-6">
-        {/* Page Title & Back Button */}
-        <div className="flex items-center gap-3">
-          {pathname !== '/' && (
-            <button
-              onClick={() => router.back()}
-              className="p-1.5 px-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-[5px] transition-all flex items-center gap-1.5 group font-bold text-xs border border-slate-200 hover:border-slate-300"
-              title="Go Back"
-            >
-              <FaChevronLeft className="w-2.5 h-2.5 group-hover:-translate-x-0.5 transition-transform text-slate-400 group-hover:text-slate-700" />
-              <span className="hidden sm:inline">Back</span>
-            </button>
+    <header className="app-header relative z-40 h-14 flex-shrink-0">
+      <div className="h-full flex items-center gap-3 px-4 lg:px-6">
+        {/* Mobile menu */}
+        <button
+          onClick={toggleMobile}
+          className="lg:hidden -ml-1 p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+          aria-label="Open menu"
+        >
+          <FaBars className="w-4 h-4" />
+        </button>
+
+        {pathname !== '/' && (
+          <button
+            onClick={() => router.back()}
+            className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/80 transition-all group"
+            title="Go back"
+            aria-label="Go back"
+          >
+            <FaChevronLeft className="w-3 h-3 group-hover:-translate-x-0.5 transition-transform" />
+          </button>
+        )}
+
+        {/* Title — re-keyed per route so it animates in */}
+        <div key={pathname} className="min-w-0 header-title-enter">
+          {sectionTitle && (
+            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-600/80 leading-none mb-1 hidden sm:block">
+              {sectionTitle}
+            </div>
           )}
-          <h1 className="text-base font-bold text-slate-800 hidden sm:block">
+          <h1 className="text-[15px] font-semibold text-slate-900 leading-none truncate">
             {getRouteTitle(pathname)}
           </h1>
-          <div className="text-xs text-slate-400 font-medium hidden md:block">
-            {formatDate(currentTime)} • {formatTime(currentTime)}
-          </div>
         </div>
 
-        {/* Right Section - Explicit Profile & Logout Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        {/* Right */}
+        <div className="ml-auto flex items-center gap-2">
+          {now && (
+            <div className="hidden md:flex items-center gap-2 h-8 px-3 rounded-lg bg-slate-100/70 text-[11px] text-slate-500 tabular-nums">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.15)]" />
+              {now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
+              <span className="text-slate-300">·</span>
+              {now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
+            </div>
+          )}
+
           <NotificationCenter compact />
 
-          {/* Profile Action Button */}
           <Link
             href="/profile"
-            className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 text-slate-700 rounded-[5px] hover:bg-slate-100 hover:border-slate-300 transition-all shadow-xs group"
-            title="View Profile Settings"
+            className="flex items-center gap-2 h-9 pl-1 pr-1 sm:pr-3 rounded-lg hover:bg-slate-100 transition-colors group"
+            title="Profile settings"
           >
-            <div className="w-6 h-6 rounded-[5px] bg-indigo-600 text-white flex items-center justify-center text-xs shadow-xs">
-              <FaUserCircle className="w-4 h-4" />
-            </div>
-            <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">
-                {userRole === 'super_admin' ? 'Super Admin' : 'Admin'}
+            <span className="w-7 h-7 rounded-md bg-gradient-to-br from-amber-500 to-red-700 text-white flex items-center justify-center text-[11px] font-semibold shadow-sm ring-1 ring-black/5">
+              {initials}
+            </span>
+            <span className="hidden sm:flex flex-col text-left leading-tight">
+              <span className="text-[12px] font-medium text-slate-800 group-hover:text-slate-950 max-w-[9rem] truncate">
+                {username || 'My profile'}
               </span>
-              <span className="text-[10px] font-semibold text-slate-400 leading-tight">Profile</span>
-            </div>
+              <span className="text-[10px] text-slate-400">{ROLE_LABELS[userRole || ''] || 'User'}</span>
+            </span>
           </Link>
 
-          {/* Logout Action Button */}
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white rounded-[5px] transition-all text-xs font-bold shadow-xs group"
-            title="Sign out of system"
+            className="flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+            title="Sign out"
+            aria-label="Sign out"
           >
-            <FaSignOutAlt className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-            <span>Logout</span>
+            <FaSignOutAlt className="w-4 h-4" />
           </button>
         </div>
       </div>

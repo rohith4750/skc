@@ -602,7 +602,7 @@ export default function WorkforcePage() {
   const totalPaid = totalPaidFromExpenses + totalWorkforcePayments
 
   return (
-    <div className="p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-5 md:mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800">Workforce Management</h1>

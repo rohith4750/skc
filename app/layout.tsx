@@ -17,11 +17,11 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
-      { url: '/images/logo-dark.png', type: 'image/png' },
+      { url: '/images/logo-mark.png', type: 'image/png' },
     ],
-    shortcut: ['/images/logo-dark.png'],
+    shortcut: ['/images/logo-mark.png'],
     apple: [
-      { url: '/images/logo-dark.png', type: 'image/png' },
+      { url: '/images/logo-mark.png', type: 'image/png' },
     ],
   },
   appleWebApp: {

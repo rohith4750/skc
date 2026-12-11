@@ -149,7 +149,7 @@ export default function EnquiriesPage() {
 
   return (
     <RoleGuard requiredRole="super_admin">
-      <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-screen">
+      <div className="p-4 sm:p-6 lg:p-8 min-h-full">
         <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-3">
